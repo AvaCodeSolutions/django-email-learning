@@ -6,6 +6,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.26.0] - 2026-12-23
+
+### Security
+
+- **Stored XSS in assignment submissions**: Fixed a vulnerability where a learner could upload an HTML or SVG file that was served inline and could run scripts in a reviewer's authenticated session. Private files are now served as downloads with `X-Content-Type-Options: nosniff`. Upgrading is recommended for all users. Thanks to [@p-w](https://github.com/p-w) for the report and fix. (GHSA-g7xf-q76j-767j)
+
 ## [7.25.1] - 2026-12-19
 
 ### Changed
