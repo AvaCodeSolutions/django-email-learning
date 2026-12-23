@@ -105,7 +105,9 @@ class PrivateFileView(View):
             return HttpResponseNotFound("File not found.")
 
         file = PRIVATE_FILE_STORAGE.open(file_path)
-        response = FileResponse(file)
+        inline_safe = file_path.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))
+        response = FileResponse(file, as_attachment=not inline_safe)
+        response["X-Content-Type-Options"] = "nosniff"
         return response
 
 
