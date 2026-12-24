@@ -258,15 +258,19 @@ function Course() {
     }
 
     const renderDisabledBanner = () => {
+        if (userRole === 'viewer') {
+            return localeMessages["course_disabled_banner_read_only"];
+        }
+        if (!courseHasPublishedContent) {
+            return localeMessages["course_disabled_banner_no_content"];
+        }
         const [before, after] = (localeMessages["course_disabled_banner"] || '').split('ENABLE_LINK');
         return (
             <>
                 {before}
-                {courseHasPublishedContent ? (
-                    <Link component="button" type="button" underline="hover" onClick={openEnableCourseDialog}>
-                        {localeMessages["course_disabled_banner_link"]}
-                    </Link>
-                ) : localeMessages["course_disabled_banner_link"]}
+                <Link component="button" type="button" underline="hover" onClick={openEnableCourseDialog}>
+                    {localeMessages["course_disabled_banner_link"]}
+                </Link>
                 {after}
             </>
         );

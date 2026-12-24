@@ -28,6 +28,7 @@ import { sanitizeHtml } from '../../src/sanitizeHtml.js';
 import { lazy, Suspense } from "react";
 import apiClient from '../../src/apiClient.js';
 import { sanitizeEndpointUrl, sanitizeUrl } from '../../src/sanitizeUrl.js';
+import { navigateTo } from '../../src/utils.js';
 
 const CourseForm = lazy(() => import("./components/CourseForm.jsx"));
 const EnableCourseSwitchPopup = lazy(() => import("./components/EnableCourseSwitchPopup.jsx"));
@@ -102,6 +103,32 @@ function Courses() {
     console.error('Course creation failed:', error);
   };
 
+  const showCreateCourseDialog = (successCallback) => {
+    setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><CourseForm
+      successCallback={successCallback}
+      failureCallback={handleCourseCreationFailed}
+      cancelCallback={() => setDialogOpen(false)}
+      activeOrganizationId={organizationId}
+      createMode={true}
+    /></Suspense>);
+    setDialogOpen(true);
+  }
+
+  // ?create=1 opens the form straight away, and creating a course from there
+  // continues to the new course, where its first lesson is written.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!organizationId || url.searchParams.get('create') !== '1') {
+      return;
+    }
+    // Dropped from the address so that reloading doesn't open the form again.
+    url.searchParams.delete('create');
+    window.history.replaceState(window.history.state, '', url);
+    if (userRole !== 'viewer' && canCreateCourse) {
+      showCreateCourseDialog((data) => navigateTo(`${platformBaseUrl}/courses/${data.id}/`));
+    }
+  }, [organizationId]);
+
   const showEditCourseDialog = (course) => {
     setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><CourseForm
       successCallback={(data) => {
@@ -134,16 +161,7 @@ function Courses() {
             disabled={!canCreateCourse}
             startIcon={<SchoolIcon sx={{ marginLeft: direction === 'rtl' ? 1 : 0 }} />}
             sx={{ marginBottom: cannotCreateCourseMessage && !canCreateCourse ? 1 : 2 }}
-            onClick={() => {
-              setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><CourseForm
-                successCallback={handleCourseCreated}
-                failureCallback={handleCourseCreationFailed}
-                cancelCallback={() => setDialogOpen(false)}
-                activeOrganizationId={organizationId}
-                createMode={true}
-              /></Suspense>);
-              setDialogOpen(true);
-            }}
+            onClick={() => showCreateCourseDialog(handleCourseCreated)}
           >{localeMessages["add_course"]}</Button>
           {!canCreateCourse && cannotCreateCourseMessage && (
             <Alert severity="info" sx={{ marginBottom: 2 }}>

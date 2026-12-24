@@ -336,7 +336,7 @@ All values are boolean.
 
 Optional configuration for reordering, dropping, or extending the sections shown on the platform Dashboard.
 
-- ``SECTIONS``: Ordered list of section keys rendered below the always-first Welcome greeting. Built-in keys are ``setup_progress``, ``overview``, ``quick_actions``, and ``sponsor`` (a small card asking users to sponsor the project or star it on GitHub; remove it from this list if you'd rather not show it). A named custom slot is written as ``custom_component:<name>``, resolved against ``CUSTOM_COMPONENTS`` below. Defaults to ``['setup_progress', 'overview', 'quick_actions', 'sponsor']``.
+- ``SECTIONS``: Ordered list of section keys rendered below the always-first Welcome greeting. Built-in keys are ``setup_progress``, ``overview``, ``quick_actions``, and ``sponsor`` (a small card asking users to sponsor the project or star it on GitHub; remove it from this list if you'd rather not show it). A named custom slot is written as ``custom_component:<name>``, resolved against ``CUSTOM_COMPONENTS`` below. Defaults to ``['setup_progress', 'overview', 'quick_actions', 'sponsor']``. ``setup_progress`` shows the steps to a first learner (create a course, publish a lesson, enable the course, enroll someone) to everyone who can edit courses, and the organization setup checklist to organization admins. Each list disappears once it is complete.
 - ``CUSTOM_COMPONENTS``: Name -> ``{SCRIPT_URL, STYLE_URL, COMPONENT_TAG}`` for every custom dashboard component available to reference from ``SECTIONS``, using the same shape as ``SIDEBAR.CUSTOM_COMPONENT`` below.
 
 .. code-block:: python

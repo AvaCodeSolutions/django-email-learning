@@ -16,6 +16,8 @@ const localeMessages = {
   course_management: 'Courses',
   course_disabled_banner: 'This course is disabled. Learners cannot be enrolled until you ENABLE_LINK.',
   course_disabled_banner_link: 'enable it',
+  course_disabled_banner_no_content: 'This course is disabled. Add a lesson and publish it first.',
+  course_disabled_banner_read_only: 'This course is disabled. Learners cannot be enrolled.',
   enable_course: 'Enable COURSE_NAME',
   course_enable_confirmation: 'Are you sure you want to enable the course COURSE_NAME?',
   cancel: 'Cancel',
@@ -102,13 +104,21 @@ describe('Course', () => {
     expect(screen.getByRole('button', { name: 'enable it' })).toBeInTheDocument();
   });
 
-  it('shows "enable it" as plain text (not a link) when the course has no published content', () => {
+  it('says to publish a lesson first when the course has no published content', () => {
     renderWithProviders(<Course />, {
       appContext: { ...baseAppContext, courseEnabled: false, courseHasPublishedContent: false },
     });
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This course is disabled. Learners cannot be enrolled until you enable it.'
+      'This course is disabled. Add a lesson and publish it first.'
     );
+    expect(screen.queryByRole('button', { name: 'enable it' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer to enable the course to a viewer', () => {
+    renderWithProviders(<Course />, {
+      appContext: { ...baseAppContext, userRole: 'viewer', courseEnabled: false, courseHasPublishedContent: true },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('This course is disabled. Learners cannot be enrolled.');
     expect(screen.queryByRole('button', { name: 'enable it' })).not.toBeInTheDocument();
   });
 
@@ -685,7 +695,7 @@ describe('Course', () => {
       await user.click(publishSwitch);
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'This course is disabled. Learners cannot be enrolled until you enable it.'
+        'This course is disabled. Add a lesson and publish it first.'
       );
       expect(screen.queryByRole('button', { name: 'enable it' })).not.toBeInTheDocument();
     });

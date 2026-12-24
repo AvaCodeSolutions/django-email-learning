@@ -80,7 +80,9 @@ Courses have two states that control their visibility and enrollment availabilit
   - Block new enrollments
   - Will continue serving existing enrollments
 
-Use the toggle switch in the courses table to quickly enable or disable courses as needed.
+New courses start disabled. A course can only be enabled once it has at least one published lesson or other published content outside its tracks.
+
+Use the toggle switch in the courses table to quickly enable or disable courses as needed. You can also enable a course from the banner at the top of its page.
 
 Managing Course Content
 -----------------------

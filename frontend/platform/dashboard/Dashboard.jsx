@@ -1,5 +1,5 @@
 import 'vite/modulepreload-polyfill'
-import { useState, useEffect } from 'react'
+import { Fragment, useState, useEffect } from 'react'
 import { Box, Typography, Grid, LinearProgress, Chip, Link, IconButton } from '@mui/material'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
@@ -40,7 +40,7 @@ function SectionBox({ children, sx = {} }) {
   )
 }
 
-function SetupItem({ item }) {
+function SetupItem({ item, isNext = false }) {
   return (
     <Box sx={{
       display: 'flex', alignItems: 'flex-start', gap: 1.5, py: 1.75,
@@ -94,11 +94,15 @@ function SetupItem({ item }) {
           />
         )}
       </Box>
-      {!item.done && (
+      {!item.done && item.href && (
         <Link href={item.href} underline="none" sx={(theme) => ({
           flexShrink: 0, fontSize: '0.85rem', fontWeight: 500,
           border: `1px solid ${theme.palette.border.main}`, borderRadius: 2,
           px: 1.75, py: 0.75, whiteSpace: 'nowrap',
+          ...(isNext && {
+            backgroundColor: 'primary.main', borderColor: 'primary.main', color: 'primary.contrastText',
+            '&:hover': { backgroundColor: 'primary.dark', color: 'primary.contrastText' },
+          }),
         })}>
           {item.cta}
         </Link>
@@ -144,13 +148,16 @@ function ActionCard({ icon, title, description, cta, href }) {
   )
 }
 
-function SetupProgressSection({ localeMessages, setupItems, doneCount, totalCount, setupComplete }) {
-  if (setupComplete) return null;
+function ChecklistCard({ localeMessages, title, items, highlightNext = false }) {
+  const doneCount = items.filter((item) => item.done).length;
+  const totalCount = items.length;
+  if (doneCount === totalCount) return null;
+  const nextItem = highlightNext ? items.find((item) => !item.done) : null;
   return (
     <Grid size={{ xs: 12 }}>
       <SectionBox>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap' }}>
-          <Typography variant="h6">{localeMessages.setup_checklist_title}</Typography>
+          <Typography variant="h6">{title}</Typography>
           <Chip
             size="small"
             label={localeMessages.setup_progress.replace('DONE', doneCount).replace('TOTAL', totalCount)}
@@ -161,7 +168,7 @@ function SetupProgressSection({ localeMessages, setupItems, doneCount, totalCoun
           value={(doneCount / totalCount) * 100}
           sx={{ mt: 1.5, mb: 0.5, height: 6, borderRadius: 3 }}
         />
-        {setupItems.map((item) => <SetupItem key={item.key} item={item} />)}
+        {items.map((item) => <SetupItem key={item.key} item={item} isNext={item === nextItem} />)}
       </SectionBox>
     </Grid>
   )
@@ -185,23 +192,26 @@ function OverviewSection({ localeMessages, statCards }) {
   )
 }
 
-function QuickActionsSection({ localeMessages, platformBaseUrl, canCreateNewsletter, orgScopedUrl }) {
+function QuickActionsSection({ localeMessages, platformBaseUrl, canAuthor, canCreateNewsletter, orgScopedUrl }) {
+  const columns = 12 / (1 + Number(canAuthor) + Number(canCreateNewsletter));
   return (
     <>
       <Grid size={{ xs: 12 }}>
         <Typography variant="overline" color="text.disabled">{localeMessages.quick_actions_title}</Typography>
       </Grid>
-      <Grid size={{ xs: 12, sm: 6, md: canCreateNewsletter ? 4 : 6 }}>
-        <ActionCard
-          icon={<SchoolIcon fontSize="small" />}
-          title={localeMessages.action_add_course_title}
-          description={localeMessages.action_add_course_description}
-          cta={localeMessages.action_add_course_cta}
-          href={`${platformBaseUrl}/courses/`}
-        />
-      </Grid>
+      {canAuthor && (
+        <Grid size={{ xs: 12, sm: 6, md: columns }}>
+          <ActionCard
+            icon={<SchoolIcon fontSize="small" />}
+            title={localeMessages.action_add_course_title}
+            description={localeMessages.action_add_course_description}
+            cta={localeMessages.action_add_course_cta}
+            href={`${platformBaseUrl}/courses/?create=1`}
+          />
+        </Grid>
+      )}
       {canCreateNewsletter && (
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: columns }}>
           <ActionCard
             icon={<MailOutlineIcon fontSize="small" />}
             title={localeMessages.action_write_newsletter_title}
@@ -211,7 +221,7 @@ function QuickActionsSection({ localeMessages, platformBaseUrl, canCreateNewslet
           />
         </Grid>
       )}
-      <Grid size={{ xs: 12, sm: 6, md: canCreateNewsletter ? 4 : 6 }}>
+      <Grid size={{ xs: 12, sm: columns === 12 ? 12 : 6, md: columns }}>
         <ActionCard
           icon={<BarChartOutlinedIcon fontSize="small" />}
           title={localeMessages.action_view_analytics_title}
@@ -309,7 +319,7 @@ function Dashboard() {
   const {
     localeMessages, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, greetingName, activeOrganizationName,
     dashboardSetup = {}, dashboardStats = {}, availableFeatures = [],
-    dashboardSections, dashboardCustomComponents = {}, isPlatformAdmin, organizationIsPublic, organizationPublicUrl,
+    dashboardSections, dashboardCustomComponents = {}, isPlatformAdmin, isOrganizationAdmin, userRole, organizationIsPublic, organizationPublicUrl,
   } = useAppContext();
   const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
   const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
@@ -317,7 +327,9 @@ function Dashboard() {
   const [jobHealth, setJobHealth] = useState(null);
 
   const newslettersEnabled = availableFeatures.includes('newsletters');
-  const canCreateNewsletter = newslettersEnabled && availableFeatures.includes('create_newsletter');
+  const canAuthor = Boolean(userRole) && userRole !== 'viewer';
+  // Newsletters are created on the organization page, which only its admins can open.
+  const canCreateNewsletter = Boolean(isOrganizationAdmin) && newslettersEnabled && availableFeatures.includes('create_newsletter');
 
   useEffect(() => {
     // Job status is platform-admin only, so the delivery health card below is
@@ -340,15 +352,24 @@ function Dashboard() {
     linkLabel: localeMessages.organization_profile_public_link_label,
   } : null;
 
+  const nextCourseUrl = `${platformBaseUrl}/courses/${dashboardSetup.nextCourseId}/`;
+  const launchSteps = [
+    { key: 'course', done: Boolean(dashboardSetup.hasCourse), href: `${platformBaseUrl}/courses/?create=1` },
+    { key: 'content', done: Boolean(dashboardSetup.hasPublishedContent), href: nextCourseUrl },
+    { key: 'open', done: Boolean(dashboardSetup.hasOpenCourse), href: nextCourseUrl },
+    { key: 'enrollment', done: Boolean(dashboardSetup.hasEnrollment), href: nextCourseUrl },
+  ];
+  const nextLaunchStep = launchSteps.find((step) => !step.done);
+  // Each step builds on the one before it, so only the next one has a button.
+  const launchItems = launchSteps.map((step) => ({
+    ...step,
+    title: localeMessages[`setup_${step.key}_title`],
+    description: localeMessages[`setup_${step.key}_description`],
+    cta: localeMessages[`setup_${step.key}_cta`],
+    href: step === nextLaunchStep ? step.href : null,
+  }));
+
   const setupItems = [
-    {
-      key: 'course',
-      done: Boolean(dashboardSetup.hasCourse),
-      title: localeMessages.setup_course_title,
-      description: localeMessages.setup_course_description,
-      cta: localeMessages.setup_course_cta,
-      href: `${platformBaseUrl}/courses/`,
-    },
     {
       key: 'team',
       done: Boolean(dashboardSetup.hasTeam),
@@ -375,9 +396,6 @@ function Dashboard() {
       href: orgScopedUrl('newsletters'),
     }] : []),
   ];
-  const doneCount = setupItems.filter((item) => item.done).length;
-  const totalCount = setupItems.length;
-  const setupComplete = doneCount === totalCount;
 
   const hasActiveCourses = Number(dashboardStats.activeCourses) > 0;
   const hasNewsletterSubscribers = newslettersEnabled && Number(dashboardStats.newsletterSubscribers) > 0;
@@ -409,14 +427,23 @@ function Dashboard() {
     switch (sectionKey) {
       case 'setup_progress':
         return (
-          <SetupProgressSection
-            key={sectionKey}
-            localeMessages={localeMessages}
-            setupItems={setupItems}
-            doneCount={doneCount}
-            totalCount={totalCount}
-            setupComplete={setupComplete}
-          />
+          <Fragment key={sectionKey}>
+            {canAuthor && (
+              <ChecklistCard
+                localeMessages={localeMessages}
+                title={localeMessages.launch_checklist_title}
+                items={launchItems}
+                highlightNext
+              />
+            )}
+            {isOrganizationAdmin && (
+              <ChecklistCard
+                localeMessages={localeMessages}
+                title={localeMessages.setup_checklist_title}
+                items={setupItems}
+              />
+            )}
+          </Fragment>
         );
       case 'overview':
         return <OverviewSection key={sectionKey} localeMessages={localeMessages} statCards={statCards} />;
@@ -426,6 +453,7 @@ function Dashboard() {
             key={sectionKey}
             localeMessages={localeMessages}
             platformBaseUrl={platformBaseUrl}
+            canAuthor={canAuthor}
             canCreateNewsletter={canCreateNewsletter}
             orgScopedUrl={orgScopedUrl}
           />

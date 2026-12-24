@@ -72,6 +72,65 @@ def test_dashboard_setup_all_incomplete_for_brand_new_organization_state(org_adm
     assert setup["profileComplete"] is False
 
 
+def _setup(client):
+    return client.get(get_url()).context["appContext"]["dashboardSetup"]
+
+
+def _launch_steps(client):
+    setup = _setup(client)
+    return [setup[key] for key in ("hasCourse", "hasPublishedContent", "hasOpenCourse", "hasEnrollment")]
+
+
+def test_launch_steps_follow_a_course_to_its_first_learner(org_admin_client, course, course_lesson_content, learner):
+    from django_email_learning.models import Course, Enrollment
+
+    Course.objects.exclude(id=course.id).delete()
+    Course.objects.filter(id=course.id).update(enabled=False)
+    course_lesson_content.is_published = False
+    course_lesson_content.save()
+    assert _launch_steps(org_admin_client) == [True, False, False, False]
+
+    course_lesson_content.is_published = True
+    course_lesson_content.save()
+    assert _launch_steps(org_admin_client) == [True, True, False, False]
+
+    Course.objects.filter(id=course.id).update(enabled=True)
+    assert _launch_steps(org_admin_client) == [True, True, True, False]
+
+    Enrollment.objects.create(learner=learner, course=course)
+    assert _launch_steps(org_admin_client) == [True, True, True, True]
+
+
+def test_launch_steps_stay_done_after_the_course_closes(org_admin_client, enrollment):
+    from django_email_learning.models import Course
+
+    Course.objects.update(enabled=False)
+
+    assert _launch_steps(org_admin_client) == [True, True, True, True]
+
+
+def test_next_course_is_the_one_closest_to_its_first_learner(org_admin_client, course, course_lesson_content):
+    from django_email_learning.models import Course
+
+    course_lesson_content.is_published = True
+    course_lesson_content.save()
+    Course.objects.filter(id=course.id).update(enabled=False)
+    Course.objects.create(title="Newer draft", slug="newer-draft", organization_id=course.organization_id)
+
+    assert _setup(org_admin_client)["nextCourseId"] == course.id
+
+
+def test_launch_steps_ignore_other_organizations(org_admin_client, course):
+    from django_email_learning.models import Course, Organization
+
+    Course.objects.filter(organization_id=1).delete()
+    other = Organization.objects.create(name="Other")
+    Course.objects.create(title="Elsewhere", slug="elsewhere", organization=other, enabled=True)
+
+    assert _launch_steps(org_admin_client) == [False, False, False, False]
+    assert _setup(org_admin_client)["nextCourseId"] is None
+
+
 def test_dashboard_stats_present(org_admin_client):
     response = org_admin_client.get(get_url())
 

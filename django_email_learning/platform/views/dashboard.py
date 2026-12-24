@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -7,6 +7,7 @@ from django.utils.translation import gettext as _
 
 from django_email_learning.models import (
     Course,
+    Enrollment,
     Learner,
     Newsletter,
     NewsletterSubscriber,
@@ -53,6 +54,31 @@ class Dashboard(BasePlatformView):
         """
         return getattr(settings, "DJANGO_EMAIL_LEARNING", {}).get("DASHBOARD", {}).get("CUSTOM_COMPONENTS", {})
 
+    @staticmethod
+    def get_launch_progress(organization_id: str) -> Dict[str, Any]:
+        """
+        How far the organization has come in getting a course to its first learner,
+        and the course to continue with. A later milestone implies the earlier ones,
+        so an organization that has had learners isn't sent back to an earlier step
+        when it closes or unpublishes a course.
+        """
+        courses = Course.objects.filter(organization_id=organization_id).order_by("-id")
+        published_courses = courses.filter(coursecontent__track__isnull=True, coursecontent__is_published=True)
+        latest_course = courses.first()
+        latest_published_course = published_courses.first()
+        latest_open_course = courses.filter(enabled=True).first()
+
+        has_enrollment = Enrollment.objects.filter(course__organization_id=organization_id).exists()
+        has_open_course = has_enrollment or latest_open_course is not None
+        next_course = latest_open_course or latest_published_course or latest_course
+        return {
+            "hasCourse": latest_course is not None,
+            "hasPublishedContent": has_open_course or latest_published_course is not None,
+            "hasOpenCourse": has_open_course,
+            "hasEnrollment": has_enrollment,
+            "nextCourseId": next_course.id if next_course else None,
+        }
+
     def get_context_data(self, **kwargs) -> Dict:  # type: ignore[no-untyped-def]
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Dashboard")
@@ -94,7 +120,7 @@ class Dashboard(BasePlatformView):
         context["appContext"]["organizationIsPublic"] = organization.is_public
         context["appContext"]["organizationPublicUrl"] = organization.public_url
         context["appContext"]["dashboardSetup"] = {
-            "hasCourse": Course.objects.filter(organization_id=organization_id).exists(),
+            **self.get_launch_progress(organization_id),
             "hasTeam": OrganizationUser.objects.filter(organization_id=organization_id).count() > 1,
             "profileComplete": bool(
                 organization.description and organization.logo and organization.social_links.exists()
@@ -117,9 +143,21 @@ class Dashboard(BasePlatformView):
             "dashboard_subtitle": _("Here's what's happening at ORGANIZATION_NAME."),
             "setup_checklist_title": _("Finish setting up your organization"),
             "setup_progress": _("DONE of TOTAL done"),
+            "launch_checklist_title": _("Get your first learner"),
             "setup_course_title": _("Create your first course"),
-            "setup_course_description": _("Publish a course so learners can start enrolling."),
+            "setup_course_description": _("Start with a title and a short description. You can change them later."),
             "setup_course_cta": _("Create course"),
+            "setup_content_title": _("Publish your first lesson"),
+            "setup_content_description": _("Write a lesson in your course, then switch it to published."),
+            "setup_content_cta": _("Add a lesson"),
+            "setup_open_title": _("Enable your course"),
+            "setup_open_description": _("Learners can only enroll once the course is enabled."),
+            "setup_open_cta": _("Go to course"),
+            "setup_enrollment_title": _("Enroll your first learner"),
+            "setup_enrollment_description": _(
+                "Try it with your own email address first, or share the course's public page."
+            ),
+            "setup_enrollment_cta": _("Go to course"),
             "setup_team_title": _("Invite your team"),
             "setup_team_description": _("Add instructors or co-admins to help manage courses and learners."),
             "setup_team_cta": _("Invite people"),
