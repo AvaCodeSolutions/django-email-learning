@@ -6,6 +6,16 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.29.1] - 2026-12-24
+
+### Security
+
+- **Indirect dependencies of the `ai` and `google` extras**: The versions this project is developed and tested with now include the fixes for known vulnerabilities. Upgrading `django-email-learning` does not update these packages in an existing environment, so if you installed either extra, update them yourself. A basic install does not include them.
+  - Both extras: `certifi` 2026.2.25 → 2026.11.20 (critical) and `idna` 3.11 → 3.22 (moderate)
+  - `ai`: `anyio` 4.12.1 → 4.16.0 (critical)
+  - `google`: `oauthlib` 3.3.1 → 4.0.1 (high), `pyasn1` 0.6.4 → 0.6.5 (high), `urllib3` 2.6.3 → 2.8.1 (high) and `requests` 2.32.5 → 2.34.2 (moderate)
+- **Development dependencies**: `virtualenv` 20.35.4 → 21.19.0 (high), `filelock` 3.20.0 → 4.7.0 (moderate), `sqlparse` 0.6.0 → 0.6.1 (moderate) and `pygments` 2.19.2 → 2.21.1 (low). `django-email-learning` does not install any of them, but Django itself uses `sqlparse`, so update it in your own environment too.
+
 ## [7.29.0] - 2026-12-24
 
 ### Added
