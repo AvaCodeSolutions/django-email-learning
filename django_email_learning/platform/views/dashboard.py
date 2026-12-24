@@ -1,9 +1,11 @@
+from datetime import timedelta
 from typing import Any, Dict, List
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 
 from django_email_learning.models import (
     Course,
@@ -14,13 +16,21 @@ from django_email_learning.models import (
     Organization,
     OrganizationUser,
 )
+from django_email_learning.platform.dashboard_data import (
+    course_progress,
+    ready_course_tasks,
+    review_tasks,
+    unconfirmed_learner_tasks,
+)
 from django_email_learning.platform.dashboard_sections import DashboardSection
 from django_email_learning.platform.features import PlatformFeature
 from django_email_learning.platform.views.base import BasePlatformView
 
 DEFAULT_DASHBOARD_SECTIONS = [
+    DashboardSection.NEEDS_ATTENTION,
     DashboardSection.SETUP_PROGRESS,
     DashboardSection.OVERVIEW,
+    DashboardSection.COURSES,
     DashboardSection.QUICK_ACTIONS,
     DashboardSection.SPONSOR,
 ]
@@ -79,6 +89,20 @@ class Dashboard(BasePlatformView):
             "nextCourseId": next_course.id if next_course else None,
         }
 
+    @staticmethod
+    def get_tasks(organization_id: str, app_context: Dict[str, Any], has_enrollment: bool) -> List[Dict[str, Any]]:
+        """What is waiting for this user, limited to what their role lets them act on."""
+        tasks: List[Dict[str, Any]] = []
+        role = app_context["userRole"]
+        if app_context["isInstructor"]:
+            tasks += review_tasks(organization_id)
+        if role in ("admin", "instructor"):
+            tasks += unconfirmed_learner_tasks(organization_id)
+        # Until the first enrollment, the setup steps already point at the course to enable.
+        if role != "viewer" and has_enrollment:
+            tasks += ready_course_tasks(organization_id)
+        return tasks
+
     def get_context_data(self, **kwargs) -> Dict:  # type: ignore[no-untyped-def]
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Dashboard")
@@ -132,8 +156,25 @@ class Dashboard(BasePlatformView):
         context["appContext"]["dashboardStats"] = {
             "activeCourses": Course.objects.filter(organization_id=organization_id, enabled=True).count(),
             "enrolledLearners": Learner.objects.filter(organization_id=organization_id).count(),
+            "newLearnersThisWeek": Learner.objects.filter(
+                organization_id=organization_id, created_at__gte=timezone.now() - timedelta(days=7)
+            ).count(),
             "newsletterSubscribers": newsletter_subscribers,
         }
+        tasks = (
+            self.get_tasks(
+                organization_id, context["appContext"], context["appContext"]["dashboardSetup"]["hasEnrollment"]
+            )
+            if DashboardSection.NEEDS_ATTENTION in sections
+            else []
+        )
+        context["appContext"]["dashboardTasks"] = tasks
+        context["appContext"]["dashboardTasksHeading"] = ngettext(
+            "%(count)d thing needs you", "%(count)d things need you", len(tasks)
+        ) % {"count": len(tasks)}
+        context["appContext"]["dashboardCourses"] = (
+            course_progress(organization_id) if DashboardSection.COURSES in sections else []
+        )
         return context
 
     def get_locale_messages(self) -> Dict[str, str]:
@@ -143,6 +184,34 @@ class Dashboard(BasePlatformView):
             "dashboard_subtitle": _("Here's what's happening at ORGANIZATION_NAME."),
             "setup_checklist_title": _("Finish setting up your organization"),
             "setup_progress": _("DONE of TOTAL done"),
+            "welcome_new_name": _("Welcome, NAME. Let's send your first lesson."),
+            "welcome_new": _("Welcome. Let's send your first lesson."),
+            "welcome_new_description": _(
+                "Start with a title and a short description. You can change everything later, and nobody can enroll"
+                " until you enable the course."
+            ),
+            "welcome_new_cta": _("Create your first course"),
+            "welcome_new_steps_title": _("Four steps to your first learner"),
+            "welcome_new_setup_title": _("When you're ready"),
+            "lesson_preview_recipient": _("to your learner, day 1"),
+            "lesson_preview_title": _("Lesson 1: your title here"),
+            "lesson_preview_body": _(
+                "What you write in the lesson editor arrives as an email, on the schedule you set."
+            ),
+            "task_review_cta": _("Review now"),
+            "task_unconfirmed_cta": _("See learners"),
+            "task_ready_course_cta": _("Go to course"),
+            "courses_title": _("Your courses"),
+            "courses_view_all": _("All courses"),
+            "course_enabled": _("Enabled"),
+            "course_disabled": _("Disabled"),
+            "course_finished": _("FINISHED of TOTAL learners finished"),
+            "course_no_learners": _("No learners yet"),
+            "course_next_content": _("Publish the first lesson"),
+            "course_next_open": _("Enable the course"),
+            "course_next_enrollment": _("Enroll the first learner"),
+            "course_open_cta": _("Open course"),
+            "stat_new_learners": _("COUNT new this week"),
             "launch_checklist_title": _("Get your first learner"),
             "setup_course_title": _("Create your first course"),
             "setup_course_description": _("Start with a title and a short description. You can change them later."),

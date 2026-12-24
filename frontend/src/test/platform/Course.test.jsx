@@ -267,6 +267,17 @@ describe('Course', () => {
       expect(screen.queryByRole('tab', { name: /Course Analytics/ })).not.toBeInTheDocument();
     });
 
+    it('opens on the submitted assignments when linked to with ?tab=submitted_assignments', async () => {
+      window.history.replaceState(null, '', '/?tab=submitted_assignments');
+      mockActivity({ enrollments: 1, submissions: 1 });
+      renderWithProviders(<Course />, {
+        appContext: { ...baseAppContext, isInstructor: true, courseEnabled: true },
+      });
+      window.history.replaceState(null, '', '/');
+
+      expect(await screen.findByRole('tab', { name: /Submitted Assignments/, selected: true })).toBeInTheDocument();
+    });
+
     it('shows the tabs once the course has a submission and an enrollment', async () => {
       mockActivity({ enrollments: 1, submissions: 1 });
       renderWithProviders(<Course />, {

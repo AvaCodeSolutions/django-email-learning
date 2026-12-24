@@ -34,7 +34,7 @@ const WaitingAtGate = lazy(() => import("./components/WaitingAtGate.jsx"));
 const WaitingForConfirmation = lazy(() => import("./components/WaitingForConfirmation.jsx"));
 
 
-const ENROLLMENT_STATUSES = ['active', 'waiting', 'completed', 'deactivated', 'canceled', 'inactive'];
+const ENROLLMENT_STATUSES = ['unverified', 'active', 'waiting', 'completed', 'deactivated', 'canceled', 'inactive'];
 const DEFAULT_STATUS_FILTER = 'active';
 
 function Learners() {

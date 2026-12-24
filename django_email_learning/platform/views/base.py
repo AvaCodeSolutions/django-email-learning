@@ -23,6 +23,7 @@ from django_email_learning.services.email_sender_service import email_sender_ser
 
 DJANGO_EMAIL_LEARNING_SETTINGS: dict = getattr(settings, "DJANGO_EMAIL_LEARNING", {})
 AI_CONFIGURATIONS: dict = DJANGO_EMAIL_LEARNING_SETTINGS.get("AI", {})
+DEFAULT_HELP_URL = "https://django-email-learning.readthedocs.io/en/latest/"
 QUIZ_DEFAULTS: dict = DJANGO_EMAIL_LEARNING_SETTINGS.get("QUIZ_DEFAULTS", {})
 
 
@@ -159,6 +160,7 @@ class BasePlatformView(TemplateView):
                     )
                 ),
                 "organizationIsPublic": active_organization.is_public,
+                "helpUrl": getattr(settings, "DJANGO_EMAIL_LEARNING", {}).get("HELP_URL", DEFAULT_HELP_URL),
                 "activeOrganizationBrandColor": active_organization.brand_color,
                 "platformFromEmail": email_sender_service.from_email,
                 "organizationFromEmailPreview": organization_from_email_preview,
@@ -170,6 +172,7 @@ class BasePlatformView(TemplateView):
                     "learners": _("Learners"),
                     "analytics": _("Analytics"),
                     "settings": _("Settings"),
+                    "help_and_guides": _("Help and guides"),
                     "api_keys": _("API Keys"),
                     "content_delivery_job": _("Content Delivery Job"),
                     "last_run": _("Last Run:"),

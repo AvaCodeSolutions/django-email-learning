@@ -344,4 +344,15 @@ describe('MenuBar full drawer (xl up)', () => {
     renderWithProviders(<MenuBar {...defaultProps} />);
     expect(screen.queryByRole('button', { name: 'Expand menu' })).not.toBeInTheDocument();
   });
+
+  it('links to help in a new tab, and only when a help page is configured', () => {
+    const { unmount } = renderWithProviders(<MenuBar {...defaultProps} />, { appContext: { helpUrl: 'https://help.example.com/' } });
+    const link = screen.getByRole('link', { name: 'Help and guides' });
+    expect(link).toHaveAttribute('href', 'https://help.example.com/');
+    expect(link).toHaveAttribute('target', '_blank');
+    unmount();
+
+    renderWithProviders(<MenuBar {...defaultProps} />, { appContext: { helpUrl: null } });
+    expect(screen.queryByRole('link', { name: 'Help and guides' })).not.toBeInTheDocument();
+  });
 });

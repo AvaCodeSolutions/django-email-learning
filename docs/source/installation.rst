@@ -336,7 +336,7 @@ All values are boolean.
 
 Optional configuration for reordering, dropping, or extending the sections shown on the platform Dashboard.
 
-- ``SECTIONS``: Ordered list of section keys rendered below the always-first Welcome greeting. Built-in keys are ``setup_progress``, ``overview``, ``quick_actions``, and ``sponsor`` (a small card asking users to sponsor the project or star it on GitHub; remove it from this list if you'd rather not show it). A named custom slot is written as ``custom_component:<name>``, resolved against ``CUSTOM_COMPONENTS`` below. Defaults to ``['setup_progress', 'overview', 'quick_actions', 'sponsor']``. ``setup_progress`` shows the steps to a first learner (create a course, publish a lesson, enable the course, enroll someone) to everyone who can edit courses, and the organization setup checklist to organization admins. Each list disappears once it is complete.
+- ``SECTIONS``: Ordered list of section keys rendered below the always-first Welcome greeting. Built-in keys are ``needs_attention``, ``setup_progress``, ``overview``, ``courses``, ``quick_actions``, and ``sponsor`` (a small card asking users to sponsor the project or star it on GitHub; remove it from this list if you'd rather not show it). A named custom slot is written as ``custom_component:<name>``, resolved against ``CUSTOM_COMPONENTS`` below. Defaults to ``['needs_attention', 'setup_progress', 'overview', 'courses', 'quick_actions', 'sponsor']``. ``setup_progress`` shows the steps to a first learner (create a course, publish a lesson, enable the course, enroll someone) to everyone who can edit courses, and the organization setup checklist to organization admins. Each list disappears once it is complete. While the organization has no course, ``setup_progress`` shows a welcome screen instead and ``quick_actions`` is hidden. ``needs_attention`` lists what is waiting for the user: assignments to review, learners who haven't confirmed their enrollment, and courses that are ready to enable. ``courses`` shows the progress of the five newest courses.
 - ``CUSTOM_COMPONENTS``: Name -> ``{SCRIPT_URL, STYLE_URL, COMPONENT_TAG}`` for every custom dashboard component available to reference from ``SECTIONS``, using the same shape as ``SIDEBAR.CUSTOM_COMPONENT`` below.
 
 .. code-block:: python
@@ -346,7 +346,7 @@ Optional configuration for reordering, dropping, or extending the sections shown
         'ENCRYPTION_SECRET_KEY': 'your-very-long-random-string',
         'JWT_SECRET_KEY': 'another-very-long-random-string',
         'DASHBOARD': {
-            'SECTIONS': ['setup_progress', 'overview', 'quick_actions', 'custom_component:promo'],
+            'SECTIONS': ['needs_attention', 'setup_progress', 'overview', 'courses', 'quick_actions', 'custom_component:promo'],
             'CUSTOM_COMPONENTS': {
                 'promo': {
                     'SCRIPT_URL': 'url/path-to-your-component.js',
@@ -444,6 +444,19 @@ Optional configuration for injecting a custom component in the platform sidebar.
                 'COMPONENT_TAG': '<your-component />',
             }
         },
+    }
+
+**HELP_URL**
+
+Where the **Help and guides** link in the platform sidebar leads. Defaults to this documentation. Set it to your own help page, or to ``None`` to remove the link.
+
+.. code-block:: python
+
+    DJANGO_EMAIL_LEARNING = {
+        'SITE_BASE_URL': 'https://yourdomain.com',
+        'ENCRYPTION_SECRET_KEY': 'your-very-long-random-string',
+        'JWT_SECRET_KEY': 'another-very-long-random-string',
+        'HELP_URL': 'https://yourdomain.com/help/',
     }
 
 **LOGO**

@@ -18,6 +18,29 @@ const localeMessages = {
   setup_checklist_title: 'Finish setting up your organization',
   setup_progress: 'DONE of TOTAL done',
   setup_course_title: 'Create your first course',
+  welcome_new_name: "Welcome, NAME. Let's send your first lesson.",
+  welcome_new: "Welcome. Let's send your first lesson.",
+  welcome_new_description: 'Start with a title and a short description.',
+  welcome_new_cta: 'Create your first course now',
+  welcome_new_steps_title: 'Four steps to your first learner',
+  welcome_new_setup_title: "When you're ready",
+  lesson_preview_recipient: 'to your learner, day 1',
+  lesson_preview_title: 'Lesson 1: your title here',
+  lesson_preview_body: 'What you write arrives as an email.',
+  task_review_cta: 'Review now',
+  task_unconfirmed_cta: 'See learners',
+  task_ready_course_cta: 'Go to course',
+  courses_title: 'Your courses',
+  courses_view_all: 'All courses',
+  course_enabled: 'Enabled',
+  course_disabled: 'Disabled',
+  course_finished: 'FINISHED of TOTAL learners finished',
+  course_no_learners: 'No learners yet',
+  course_next_content: 'Publish the first lesson',
+  course_next_open: 'Enable the course',
+  course_next_enrollment: 'Enroll the first learner',
+  course_open_cta: 'Open course',
+  stat_new_learners: 'COUNT new this week',
   launch_checklist_title: 'Get your first learner',
   setup_course_description: 'Start with a title and a short description.',
   setup_content_title: 'Publish your first lesson',
@@ -107,7 +130,7 @@ describe('Dashboard', () => {
         localeMessages,
         ...admin,
         availableFeatures: [],
-        dashboardSetup: { hasCourse: false, hasTeam: false, profileComplete: false, newsletterConfigured: false },
+        dashboardSetup: { hasCourse: true, nextCourseId: 7, hasTeam: false, profileComplete: false, newsletterConfigured: false },
       },
     });
     await waitFor(() => expect(screen.getByText('0 of 2 done')).toBeInTheDocument());
@@ -343,7 +366,6 @@ describe('Dashboard', () => {
     });
 
     it.each([
-      ['Create course', { hasCourse: false }, '/platform/courses/?create=1'],
       ['Add a lesson', { hasCourse: true, nextCourseId: 7 }, '/platform/courses/7/'],
       ['Go to course', { hasCourse: true, hasPublishedContent: true, nextCourseId: 7 }, '/platform/courses/7/'],
       ['Go to course', { ...launched, hasEnrollment: false, nextCourseId: 7 }, '/platform/courses/7/'],
@@ -374,7 +396,7 @@ describe('Dashboard', () => {
           userRole: 'editor',
           isOrganizationAdmin: false,
           availableFeatures: ['newsletters', 'create_newsletter'],
-          dashboardSetup: { hasCourse: false },
+          dashboardSetup: { hasCourse: true, nextCourseId: 7 },
         },
       });
       expect(await screen.findByText('Get your first learner')).toBeInTheDocument();
@@ -389,5 +411,80 @@ describe('Dashboard', () => {
       expect(screen.queryByText('Finish setting up your organization')).not.toBeInTheDocument();
       expect(screen.queryByText('Add a course')).not.toBeInTheDocument();
     });
+  });
+
+  describe('without a course', () => {
+    const renderWelcome = (overrides) => renderWithProviders(<Dashboard />, {
+      appContext: {
+        localeMessages, availableFeatures: [], platformBaseUrl: '/platform', greetingName: 'Sam', activeOrganizationName: 'Fresh Org',
+        dashboardSetup: { hasCourse: false }, ...admin, ...overrides,
+      },
+    });
+
+    it('welcomes with one action, in place of the greeting, checklists and quick actions', async () => {
+      renderWelcome();
+      expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent("Welcome, Sam. Let's send your first lesson.");
+      expect(screen.getByRole('link', { name: 'Create your first course now' })).toHaveAttribute('href', '/platform/courses/?create=1');
+      expect(screen.getByRole('link', { name: 'Invite your team' })).toBeInTheDocument();
+      expect(screen.queryByText('Quick actions')).not.toBeInTheDocument();
+      expect(screen.queryByText('Finish setting up your organization')).not.toBeInTheDocument();
+    });
+
+    it('leaves out organization setup for an editor', async () => {
+      renderWelcome({ userRole: 'editor', isOrganizationAdmin: false });
+      expect(await screen.findByText('Four steps to your first learner')).toBeInTheDocument();
+      expect(screen.queryByText("When you're ready")).not.toBeInTheDocument();
+    });
+
+    it('keeps the greeting and quick actions when setup_progress is not configured', async () => {
+      renderWelcome({ dashboardSections: ['quick_actions'] });
+      expect(await screen.findByText('Welcome back, Sam')).toBeInTheDocument();
+      expect(screen.getByText('Add a course')).toBeInTheDocument();
+    });
+  });
+
+  it('lists what needs attention, each linking to where it is handled', async () => {
+    renderWithProviders(<Dashboard />, {
+      appContext: {
+        localeMessages, availableFeatures: [], platformBaseUrl: '/platform', dashboardSetup: launched, ...admin,
+        dashboardTasksHeading: '3 things need you',
+        dashboardTasks: [
+          { kind: 'review', courseId: 4, title: '2 assignments', description: 'Basics' },
+          { kind: 'unconfirmed', title: '5 learners', description: 'No lessons yet' },
+          { kind: 'ready_course', courseId: 9, title: 'Advanced is ready', description: 'Not enabled' },
+        ],
+      },
+    });
+    expect(await screen.findByText('3 things need you')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review now' })).toHaveAttribute('href', '/platform/courses/4/?tab=submitted_assignments');
+    expect(screen.getByRole('link', { name: 'See learners' })).toHaveAttribute('href', '/platform/learners/?status=unverified');
+    expect(screen.getByRole('link', { name: 'Go to course' })).toHaveAttribute('href', '/platform/courses/9/');
+  });
+
+  it('shows learner progress for running courses and links the rest to their next step', async () => {
+    renderWithProviders(<Dashboard />, {
+      appContext: {
+        localeMessages, availableFeatures: [], platformBaseUrl: '/platform', dashboardSetup: launched, ...admin,
+        dashboardCourses: [
+          { id: 1, title: 'Basics', enabled: true, learners: 12, finished: 3, nextStep: null },
+          { id: 2, title: 'Meetings', enabled: false, learners: 0, finished: 0, nextStep: 'open' },
+        ],
+      },
+    });
+    expect(await screen.findByText('3 of 12 learners finished')).toBeInTheDocument();
+    expect(screen.getByText('No learners yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open course' })).toHaveAttribute('href', '/platform/courses/1/');
+    expect(screen.getByRole('link', { name: 'Enable the course' })).toHaveAttribute('href', '/platform/courses/2/');
+  });
+
+  it('does not ask a viewer to take the next step of a course', async () => {
+    renderWithProviders(<Dashboard />, {
+      appContext: {
+        localeMessages, availableFeatures: [], platformBaseUrl: '/platform', dashboardSetup: launched, userRole: 'viewer',
+        dashboardCourses: [{ id: 2, title: 'Meetings', enabled: false, learners: 0, finished: 0, nextStep: 'open' }],
+      },
+    });
+    expect(await screen.findByRole('link', { name: 'Open course' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Enable the course' })).not.toBeInTheDocument();
   });
 });

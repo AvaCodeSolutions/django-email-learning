@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { alpha } from '@mui/material/styles'
 import { AppBar, Divider, Drawer, Box, Typography, MenuList, MenuItem, ListItemIcon, ListItemText, Tooltip, Link, Select } from '@mui/material'
 import IconButton from '@mui/material/IconButton';
+import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined';
 import PeopleOutlinedIcon from '@mui/icons-material/PeopleOutlined';
@@ -119,6 +120,7 @@ function NavItem({ page, isActive, isExactMatch, mini, tooltipPlacement }) {
         })}>
             <Link
                 href={page.href}
+                {...(page.external && { target: '_blank', rel: 'noopener noreferrer' })}
                 underline="none"
                 color="inherit"
                 aria-label={mini ? page.name : undefined}
@@ -135,7 +137,8 @@ function MenuBar({activeOrganizationId, changeOrganizationCallback, showOrganiza
     const [menuOpen, setMenuOpen] = useState(false)
     const [organizations, setOrganizations] = useState([])
     const [deliverContentsJobStatus, setDeliverContentsJobStatus] = useState(null)
-    const { localeMessages, isPlatformAdmin, isOrganizationAdmin, isInstructor, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, sidebarCustomComponent, navbarCustomComponents, customLogo } = useAppContext();
+    const { localeMessages, isPlatformAdmin, isOrganizationAdmin, isInstructor, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, sidebarCustomComponent, navbarCustomComponents, customLogo, helpUrl: rawHelpUrl } = useAppContext();
+    const helpUrl = rawHelpUrl ? sanitizeUrl(rawHelpUrl) : null;
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
 
@@ -354,6 +357,12 @@ function MenuBar({activeOrganizationId, changeOrganizationCallback, showOrganiza
                 {settingsPages.length > 0 && <>
                     {sectionDivider(localeMessages['settings'] || 'Settings', mini)}
                     {settingsPages.map((page) => <NavItem key={page.name} page={page} isActive={isActivePage(page.href)} isExactMatch={isCurrentPage(page.href)} mini={mini} tooltipPlacement={tooltipPlacement} />)}
+                </>}
+
+                {/* ── Help ── */}
+                {helpUrl && <>
+                    <Divider sx={{ my: 1 }} />
+                    <NavItem page={{ name: localeMessages['help_and_guides'] || 'Help and guides', icon: <HelpOutlineOutlinedIcon fontSize="small" />, href: helpUrl, external: true }} isActive={false} isExactMatch={false} mini={mini} tooltipPlacement={tooltipPlacement} />
                 </>}
 
                 {/* ── Appearance ── */}
