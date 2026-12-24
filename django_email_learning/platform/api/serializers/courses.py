@@ -375,8 +375,12 @@ class UpdateCourseRequest(BaseModel):
         if self.description is not None:
             course.description = self.description
         if self.imap_connection_id is not None:
-            imap_connection = ImapConnection.objects.get(id=self.imap_connection_id)
-            course.imap_connection = imap_connection
+            try:
+                course.imap_connection = ImapConnection.objects.get(
+                    id=self.imap_connection_id, organization_id=organization_id
+                )
+            except ImapConnection.DoesNotExist:
+                raise ValueError(f"ImapConnection with id {self.imap_connection_id} does not exist.")
         if self.enabled is not None:
             if self.enabled and not course.has_published_content:
                 raise ValueError("Cannot enable a course that has no published content.")
@@ -384,7 +388,10 @@ class UpdateCourseRequest(BaseModel):
         if self.reset_imap_connection:
             course.imap_connection = None
         if self.newsletter_id is not None:
-            course.newsletter = Newsletter.objects.get(id=self.newsletter_id)
+            try:
+                course.newsletter = Newsletter.objects.get(id=self.newsletter_id, organization_id=organization_id)
+            except Newsletter.DoesNotExist:
+                raise ValueError(f"Newsletter with id {self.newsletter_id} does not exist.")
         if self.reset_newsletter:
             course.newsletter = None
         if self.image is not None:
