@@ -6,6 +6,19 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.28.0] - 2026-12-24
+
+### Added
+
+- **Search on the organizations page**: A search box above the list filters organizations as you type. It matches any part of the name, regardless of case.
+- **Pagination on the organizations page**: The list now shows 20 organizations per page.
+- **Search and pagination in the platform API**: `GET /organizations/` accepts `search`, `page` and `page_size` (default 20, maximum 100). Paginated responses also include `count`, `page`, `page_size`, `total_pages` and `has_more`. Requests without `page` or `page_size` still return every organization.
+
+### Changed
+
+- **"Add an Organization" button moved**: It is now at the end of the search row, and the page goes to the new organization after you create one.
+- **Organizations are always listed in the order they were created**: Before, the order was not guaranteed. This also applies to the organization switcher.
+
 ## [7.27.0] - 2026-12-24
 
 ### Fixed
