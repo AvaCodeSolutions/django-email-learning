@@ -18,6 +18,7 @@ from django_email_learning.public.serializers import (
     SocialLinkSerializer,
 )
 from django_email_learning.services import content_sequence_service
+from django_email_learning.services.newsletter_subscription_service import default_max_subscribers
 
 # Same substitution Django's json_script template filter uses: these characters
 # are meaningless to a JSON parser (valid unicode escapes) but meaningful to an
@@ -170,11 +171,7 @@ class OrganizationView(TemplateView):
     organization: Organization
 
     def get_max_subscribers(self) -> int:
-        return (
-            getattr(settings, "DJANGO_EMAIL_LEARNING", {})
-            .get("NEWSLETTERS", {})
-            .get("MAX_SUBSCRIBER_PER_NEWSLETTER", 500)
-        )
+        return default_max_subscribers()
 
     def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:  # type: ignore[no-untyped-def]
         # Reached by slug, or by id at the address the page had before slugs.
@@ -204,9 +201,7 @@ class OrganizationView(TemplateView):
         ).prefetch_related(
             Prefetch(
                 "course_set",
-                queryset=Course.objects.filter(enabled=True, is_public=True).select_related(
-                    "imap_connection", "newsletter"
-                ),
+                queryset=Course.objects.filter(enabled=True, is_public=True).select_related("imap_connection"),
                 to_attr="courses",
             ),
             "social_links",
@@ -215,8 +210,15 @@ class OrganizationView(TemplateView):
             organization = organization_details.first()
             if not organization:
                 raise Http404(_("Organization does not exist"))
+            max_subscribers = self.get_max_subscribers()
+            open_newsletters = {
+                n.id: n
+                for n in Newsletter.objects.filter(organization_id=organization_id)
+                if n.subscribers.count() < max_subscribers
+            }
             courses = []
             for course in organization.courses:
+                course_newsletter = open_newsletters.get(course.newsletter_id) if course.newsletter_id else None
                 course_lang_info = get_language_info(course.language)
                 course_data = PublicCourseSerializer(
                     id=course.id,
@@ -227,8 +229,8 @@ class OrganizationView(TemplateView):
                     imap_email=course.imap_connection.email if course.imap_connection else None,
                     language=course.language,
                     is_rtl=course_lang_info["bidi"],
-                    newsletter_id=course.newsletter_id,
-                    newsletter_title=course.newsletter.title if course.newsletter else None,
+                    newsletter_id=course_newsletter.id if course_newsletter else None,
+                    newsletter_title=course_newsletter.title if course_newsletter else None,
                     is_enrollment_gated=course.is_enrollment_gated,
                 )
                 courses.append(course_data)
@@ -250,12 +252,6 @@ class OrganizationView(TemplateView):
                 "django_email_learning:api_public:newsletter_subscribe",
                 kwargs={"organization_id": organization_id},
             )
-            max_subscribers = self.get_max_subscribers()
-            newsletters = [
-                {"id": n.id, "title": n.title}
-                for n in Newsletter.objects.filter(organization_id=organization_id)
-                if n.subscribers.count() < max_subscribers
-            ]
             current_lang_code = get_language()
             lang_info = get_language_info(current_lang_code)
             context["appContext"] = {
@@ -263,7 +259,7 @@ class OrganizationView(TemplateView):
                 "enrollApiUrl": f"{settings.DJANGO_EMAIL_LEARNING['SITE_BASE_URL']}{enroll_api_path}",
                 "newsletterSubscribeApiUrl": f"{settings.DJANGO_EMAIL_LEARNING['SITE_BASE_URL']}{subscribe_api_path}",
                 "enrollmentOpen": organization.can_enroll_learner(),
-                "newsletters": newsletters,
+                "newsletters": [{"id": n.id, "title": n.title} for n in open_newsletters.values()],
                 "direction": "rtl" if lang_info["bidi"] else "ltr",
                 "termsOfServiceUrl": get_terms_of_service_url(),
                 "localeMessages": {

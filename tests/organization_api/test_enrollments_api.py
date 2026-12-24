@@ -116,6 +116,29 @@ def test_a_verified_enrollment_confirms_the_newsletter_subscription(api_client, 
     assert subscriber.is_confirmed
 
 
+def test_enrolling_skips_a_full_newsletter(api_client, auth, enabled_course, settings):
+    settings.DJANGO_EMAIL_LEARNING = {
+        **settings.DJANGO_EMAIL_LEARNING,
+        "NEWSLETTERS": {"MAX_SUBSCRIBER_PER_NEWSLETTER": 1},
+    }
+    newsletter = Newsletter.objects.create(title="Course Updates", language="en", organization_id=1)
+    NewsletterSubscriber.objects.create(newsletter=newsletter, email="first@example.com")
+    enabled_course.newsletter = newsletter
+    enabled_course.save(update_fields=["newsletter"])
+
+    response = _post(
+        api_client,
+        auth,
+        email="learner@example.com",
+        course_slug=enabled_course.slug,
+        subscribe_to_newsletter=True,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["enrollment"]["status"] == EnrollmentStatus.ACTIVE
+    assert [s.email for s in newsletter.subscribers.all()] == ["first@example.com"]
+
+
 def test_email_is_normalized_to_lowercase(api_client, auth, enabled_course):
     response = _post(api_client, auth, email="Learner@Example.COM", course_slug=enabled_course.slug)
     assert response.status_code == 201

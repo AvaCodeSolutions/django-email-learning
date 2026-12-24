@@ -48,7 +48,7 @@ All newsletter settings are nested under ``DJANGO_EMAIL_LEARNING`` in your Djang
         "NEWSLETTERS": {
             "FROM_EMAIL": "newsletter@example.com",
             "MAX_RETRIES": 3,       # per-subscriber retry limit (default 3)
-            "MAX_SUBSCRIBERS": 500, # subscriber cap per newsletter (default: no limit)
+            "MAX_SUBSCRIBER_PER_NEWSLETTER": 500,  # subscriber cap per newsletter (default 500)
             "SENDOUT_ALLOWED_RESOLVER": "myapp.newsletters.is_sendout_allowed",
             "SENDOUT_BLOCKED_MESSAGE": "Monthly sendout limit reached for this organisation.",
         },
@@ -60,7 +60,7 @@ All newsletter settings are nested under ``DJANGO_EMAIL_LEARNING`` in your Djang
         "SITE_BASE_URL": "https://example.com",
     }
 
-``MAX_SUBSCRIBERS`` sets a global cap applied to all newsletters. If you need a different limit per newsletter or per organisation, you can subclass the subscription view and override ``get_max_subscribers()``:
+``MAX_SUBSCRIBER_PER_NEWSLETTER`` sets a global cap applied to all newsletters. A learner who opts in to a full newsletter while enrolling in a course is enrolled without being subscribed. If you need a different limit per newsletter or per organisation, you can subclass the subscription view and override ``get_max_subscribers()``:
 
 .. code-block:: python
 

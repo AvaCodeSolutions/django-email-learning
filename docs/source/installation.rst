@@ -811,7 +811,7 @@ Controls how the HTTP job-trigger endpoints (see :doc:`technical/jobs-api`) run 
 Optional configuration for the newsletter feature.
 
 - ``FROM_EMAIL``: The sender address used for newsletter sendouts. Overrides the top-level ``FROM_EMAIL`` and Django's ``DEFAULT_FROM_EMAIL`` for newsletter emails specifically. Useful when newsletters are sent from a different address than course emails.
-- ``MAX_SUBSCRIBER_PER_NEWSLETTER``: The maximum number of subscribers allowed per newsletter. Defaults to ``500``. Once a newsletter reaches this limit it is hidden from the public subscription form and new subscriptions via the API are rejected with a ``400`` error. Existing subscribers are never affected.
+- ``MAX_SUBSCRIBER_PER_NEWSLETTER``: The maximum number of subscribers allowed per newsletter. Defaults to ``500``. Once a newsletter reaches this limit it is hidden from the public subscription form and new subscriptions via the API are rejected with a ``400`` error. A learner who opts in while enrolling in a course is still enrolled, but not subscribed. Existing subscribers are never affected.
 
 .. note::
    To send newsletters from a per-organization address, enable the top-level
@@ -833,7 +833,7 @@ Optional configuration for the newsletter feature.
     }
 
 .. note::
-   ``MAX_SUBSCRIBER_PER_NEWSLETTER`` is enforced at the view level on both ``OrganizationView`` and ``NewsletterSubscribeView``. You can override ``get_max_subscribers()`` on either view class to apply custom limits (e.g. per-organisation quotas).
+   ``MAX_SUBSCRIBER_PER_NEWSLETTER`` is enforced at the view level on ``OrganizationView`` and on the views that subscribe or enroll learners: ``NewsletterSubscribeView``, ``EmbeddableNewsletterSubscribeView``, ``EnrollView``, ``EmbeddableEnrollView`` and the organization API's ``EnrollmentsView``. You can override ``get_max_subscribers()`` on any of these view classes to apply custom limits (e.g. per-organisation quotas).
 
 
 Email Backend Configuration
