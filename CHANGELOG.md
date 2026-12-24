@@ -6,6 +6,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.27.0] - 2026-12-24
+
+### Fixed
+
+- **Enrolling in a course ignored the newsletter subscriber limit**: A learner who opted in to the newsletter while enrolling was subscribed even when the newsletter had reached `NEWSLETTERS.MAX_SUBSCRIBER_PER_NEWSLETTER` (default 500). Now the learner is still enrolled but not subscribed, and a warning is logged. This applies to the public and embedded enrollment forms and the organization API, whose responses are unchanged. Newsletters already over the limit keep their subscribers, but new opt-ins are skipped until there is room.
+
+  If you override `get_max_subscribers()` to set your own limit, add the same override to `EnrollView`, `EmbeddableEnrollView` and the organization API's `EnrollmentsView`. Otherwise enrollments use the limit from the setting.
+
+- **Newsletter settings documentation**: The newsletter page named a setting that doesn't exist, `MAX_SUBSCRIBERS`, and said there was no limit by default. The setting is `MAX_SUBSCRIBER_PER_NEWSLETTER` and defaults to 500.
+
+### Changed
+
+- **Full newsletters are no longer offered when enrolling**: The organization page hides the newsletter checkbox for a course whose newsletter is full. The embedded enrollment form still shows it.
+
 ## [7.26.1] - 2026-12-24
 
 ### Security
