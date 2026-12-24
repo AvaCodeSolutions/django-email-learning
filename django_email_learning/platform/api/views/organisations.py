@@ -1,10 +1,12 @@
 import json
 import logging
 import uuid
+from collections.abc import Iterable
 
 from django.conf import settings
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.models import User
+from django.core.paginator import Paginator
 from django.db.utils import IntegrityError
 from django.http import HttpRequest, JsonResponse
 from django.utils.decorators import method_decorator
@@ -34,20 +36,55 @@ DJANGO_EMAIL_LEARNING_SETTINGS: dict = getattr(settings, "DJANGO_EMAIL_LEARNING"
 @method_decorator(is_an_organization_member(allow_active_org_fallback=True), name="get")
 @method_decorator(is_platform_admin(), name="post")
 class OrganizationsView(View):
+    DEFAULT_PAGE_SIZE = 20
+    MAX_PAGE_SIZE = 100
+
     def get(self, request, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
-        if request.user.is_superuser:
-            organizations = Organization.objects.all()
-        else:
-            organizations_users = OrganizationUser.objects.select_related("organization").filter(
-                user_id=request.user.id
-            )
-            organizations = [ou.organization for ou in organizations_users]  # type: ignore[assignment]
-        response_list = []
-        for org in organizations:
-            response_list.append(
-                serializers.OrganizationResponse.from_django_model(org, request.build_absolute_uri).model_dump()
-            )
-        return JsonResponse({"organizations": response_list}, status=200)
+        """
+        List the organizations the user can access, optionally narrowed to names
+        containing ``search``.
+
+        Pagination is opt-in through ``page`` or ``page_size``: without either, every
+        match is returned, because the organization switcher needs the complete list.
+        A page outside the available range resolves to the nearest valid one, and the
+        response's ``page`` says which was served.
+        """
+        organizations = Organization.objects.order_by("id")
+        if not request.user.is_superuser:
+            organizations = organizations.filter(members__user_id=request.user.id)
+
+        search = request.GET.get("search", "").strip()
+        if search:
+            organizations = organizations.filter(name__icontains=search)
+
+        if "page" not in request.GET and "page_size" not in request.GET:
+            return JsonResponse({"organizations": self._serialize(organizations, request)}, status=200)
+
+        page = Paginator(organizations, self._get_page_size(request)).get_page(request.GET.get("page", 1))
+        return JsonResponse(
+            {
+                "organizations": self._serialize(page.object_list, request),
+                "count": page.paginator.count,
+                "page": page.number,
+                "page_size": page.paginator.per_page,
+                "total_pages": page.paginator.num_pages,
+                "has_more": page.has_next(),
+            },
+            status=200,
+        )
+
+    def _get_page_size(self, request: HttpRequest) -> int:
+        try:
+            page_size = int(request.GET["page_size"])
+        except (KeyError, ValueError):
+            return self.DEFAULT_PAGE_SIZE
+        return min(max(page_size, 1), self.MAX_PAGE_SIZE)
+
+    def _serialize(self, organizations: Iterable[Organization], request: HttpRequest) -> list[dict]:
+        return [
+            serializers.OrganizationResponse.from_django_model(org, request.build_absolute_uri).model_dump()
+            for org in organizations
+        ]
 
     def post(self, request, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         try:

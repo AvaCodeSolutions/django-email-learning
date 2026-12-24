@@ -24,6 +24,8 @@ class Organizations(BasePlatformView):
     def get_locale_messages(self) -> Dict[str, str]:
         return {
             "add_organization": _("Add an Organization"),
+            "search_organizations": _("Search organizations..."),
+            "no_organizations_found": _("No organizations found."),
             "actions": _("Actions"),
             "name": _("Name"),
             "description": _("Description"),
