@@ -32,6 +32,11 @@ from django_email_learning.services.command_models.exceptions.learner_cap_exceed
     LearnerCapExceededError,
 )
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.newsletter_subscription_service import (
+    default_max_subscribers,
+    has_room_for,
+    subscribe_on_enrollment,
+)
 from django_email_learning.services.utils import mask_email
 
 logger = logging.getLogger(__name__)
@@ -59,14 +64,8 @@ def get_rate_limit_settings() -> dict:
     return {**DEFAULT_RATE_LIMITS, **configured}
 
 
-def _default_max_subscribers() -> int:
-    return (
-        getattr(settings, "DJANGO_EMAIL_LEARNING", {}).get("NEWSLETTERS", {}).get("MAX_SUBSCRIBER_PER_NEWSLETTER", 500)
-    )
-
-
 def _perform_enrollment(
-    *, organization_id: int, email: str, course_slug: str, subscribe_to_newsletter: bool
+    *, organization_id: int, email: str, course_slug: str, subscribe_to_newsletter: bool, max_subscribers: int
 ) -> JsonResponse:
     try:
         course = Course.objects.get(slug=course_slug, organization_id=organization_id, is_public=True)
@@ -92,12 +91,10 @@ def _perform_enrollment(
         logger.error(f"Unexpected error: {e} (error_id: {error_reference})")
         return JsonResponse({"error": "An unexpected error occurred", "error_id": str(error_reference)}, status=500)
 
-    if subscribe_to_newsletter and course.newsletter_id:
-        # Created unconfirmed here (no confirmation email sent) - the
-        # enrollment itself still needs verifying, and VerifyEnrollmentCommand
-        # confirms this same row once that happens, since verifying the
-        # enrollment already proves ownership of this email address.
-        NewsletterSubscriber.objects.get_or_create(newsletter_id=course.newsletter_id, email=email)
+    if subscribe_to_newsletter and course.newsletter:
+        # Verifying the enrollment proves ownership of this email address, so it
+        # confirms the subscription too.
+        subscribe_on_enrollment(course.newsletter, email, max_subscribers)
 
     return JsonResponse({"status": "enrolled", "confirmation": course.enrollment_confirmation}, status=200)
 
@@ -146,8 +143,7 @@ def _perform_newsletter_subscribe(
         return JsonResponse({"error": "One or more newsletter IDs are invalid."}, status=400)
 
     for newsletter in newsletters.values():
-        already_subscribed = NewsletterSubscriber.objects.filter(newsletter=newsletter, email=email).exists()
-        if not already_subscribed and newsletter.subscribers.count() >= max_subscribers:
+        if not has_room_for(newsletter, email, max_subscribers):
             return JsonResponse(
                 {"error": f'Newsletter "{newsletter.title}" has reached its maximum number of subscribers.'},
                 status=400,
@@ -162,6 +158,9 @@ def _perform_newsletter_subscribe(
 
 
 class EnrollView(View):
+    def get_max_subscribers(self) -> int:
+        return default_max_subscribers()
+
     def post(self, request, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         try:
             payload = EnrollmentRequest.model_validate(json.loads(request.body))
@@ -173,12 +172,13 @@ class EnrollView(View):
             email=payload.email,
             course_slug=payload.course_slug,
             subscribe_to_newsletter=payload.subscribe_to_newsletter,
+            max_subscribers=self.get_max_subscribers(),
         )
 
 
 class NewsletterSubscribeView(View):
     def get_max_subscribers(self) -> int:
-        return _default_max_subscribers()
+        return default_max_subscribers()
 
     def post(self, request, organization_id: int, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         payload = json.loads(request.body)
@@ -248,6 +248,9 @@ class EmbeddableEnrollView(PublicCorsMixin, EmbedTokenResolverMixin, View):
     opening this up is a per-deployment decision, not a default.
     """
 
+    def get_max_subscribers(self) -> int:
+        return default_max_subscribers()
+
     def post(self, request, token: str, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         rate_limits = get_rate_limit_settings()
         client_ip = get_client_ip(request)
@@ -288,6 +291,7 @@ class EmbeddableEnrollView(PublicCorsMixin, EmbedTokenResolverMixin, View):
             email=payload.email,
             course_slug=payload.course_slug,
             subscribe_to_newsletter=payload.subscribe_to_newsletter,
+            max_subscribers=self.get_max_subscribers(),
         )
 
 
@@ -298,7 +302,7 @@ class EmbeddableNewsletterSubscribeView(PublicCorsMixin, EmbedTokenResolverMixin
     """
 
     def get_max_subscribers(self) -> int:
-        return _default_max_subscribers()
+        return default_max_subscribers()
 
     def post(self, request, token: str, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         rate_limits = get_rate_limit_settings()

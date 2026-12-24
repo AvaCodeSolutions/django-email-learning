@@ -31,7 +31,6 @@ from django_email_learning.models import (
     Enrollment,
     EnrollmentStatus,
     GateUnlockSource,
-    NewsletterSubscriber,
     waiting_gate_delivery,
 )
 from django_email_learning.organization_api import serializers
@@ -67,6 +66,10 @@ from django_email_learning.services.command_models.verify_enrollment_command imp
 )
 from django_email_learning.services.enrollment_confirmation_service import ConfirmOutcome, confirm_gated_enrollment
 from django_email_learning.services.gate_service import UnlockOutcome, unlock_gate
+from django_email_learning.services.newsletter_subscription_service import (
+    default_max_subscribers,
+    subscribe_on_enrollment,
+)
 from django_email_learning.services.utils import mask_email
 
 logger = logging.getLogger(__name__)
@@ -188,6 +191,9 @@ class EnrollmentsView(RateLimitedApiView):
         )
     }
 
+    def get_max_subscribers(self) -> int:
+        return default_max_subscribers()
+
     def post(self, request, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         rate_limited = self.check_rate_limit(request)
         if rate_limited:
@@ -237,12 +243,11 @@ class EnrollmentsView(RateLimitedApiView):
                     .first()
                 )
 
-                if payload.subscribe_to_newsletter and course.newsletter_id:
-                    # Created unconfirmed, and without its own confirmation email:
-                    # confirming is VerifyEnrollmentCommand's job, whether the
+                if payload.subscribe_to_newsletter and course.newsletter:
+                    # Confirming is VerifyEnrollmentCommand's job, whether the
                     # learner triggers it or the activation below does — which is
                     # why the subscriber has to exist before that runs.
-                    NewsletterSubscriber.objects.get_or_create(newsletter_id=course.newsletter_id, email=payload.email)
+                    subscribe_on_enrollment(course.newsletter, payload.email, self.get_max_subscribers())
 
                 if payload.verified and enrollment:
                     VerifyEnrollmentCommand(

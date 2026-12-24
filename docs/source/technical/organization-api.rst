@@ -234,7 +234,8 @@ Responses:
 ``subscribe_to_newsletter`` opts the learner into the course's linked
 newsletter, if it has one. The subscription is confirmed along with the
 enrollment: immediately for a verified one, and when the learner follows the
-verification link otherwise.
+verification link otherwise. If the newsletter has reached its maximum number of
+subscribers, the learner is enrolled without being subscribed.
 
 The created enrollment includes ``waiting_at_gate``: the key of the gate the
 learner is waiting at, or ``null``. An unverified enrollment in a course with an
