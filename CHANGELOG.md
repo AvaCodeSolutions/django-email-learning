@@ -6,6 +6,36 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.26.1] - 2026-12-24
+
+### Security
+
+- **Course updates could use another organization's newsletter or IMAP connection**: Fixed a vulnerability where an admin, editor or instructor of one organization could link their course to a newsletter or IMAP connection belonging to another organization. Learners who opted in on that course were then added to the other organization's newsletter. Both are now looked up within the course's own organization. Upgrading is recommended for all users, especially installations with more than one organization. Thanks to [@rix4uni](https://github.com/rix4uni) for the report. (GHSA-p46h-xccv-r9x4)
+
+  Upgrading does not remove links that already exist. This query finds the affected courses:
+
+  ```python
+  from django.db.models import F, Q
+  from django_email_learning.models import Course
+
+  Course.objects.filter(
+      (Q(newsletter__isnull=False) & ~Q(newsletter__organization_id=F("organization_id")))
+      | (Q(imap_connection__isnull=False) & ~Q(imap_connection__organization_id=F("organization_id")))
+  )
+  ```
+
+- **Formula injection in CSV exports**: Fixed a vulnerability where a learner could enroll by email with an address that a spreadsheet would treat as a formula when an admin opened an exported CSV file. In the analytics and newsletter subscriber exports, text that starts like a formula (for example with `=`, `+`, `-` or `@`) now gets a leading `'`. Allow for this if you import these files into another tool. Upgrading is recommended for all users. Thanks to [@nicholaswilliamsons09](https://github.com/nicholaswilliamsons09) for the report. (GHSA-fv79-h2cq-c8pr)
+- **Development dependencies**: `cross-spawn` 7.0.6 → 7.1.2 (critical), `parse5` 8.0.1 → 8.1.1 (high), `zod` 4.3.6 → 4.6.7 (high) and `semver` 6.3.1 → 6.3.2 (moderate) clear all open `npm audit` findings. None of them reaches the served assets or installs of `django-email-learning`.
+
+### Fixed
+
+- **Unknown newsletter or IMAP connection on course update**: The course update API now returns a 409 with an error message instead of a 500 when the given ID does not exist.
+
+### Changed
+
+- **Frontend dependency updates**: `@tiptap` 3.31.3 → 3.35.3, `@mui/material` and `@mui/icons-material` 9.5.0 → 9.6.0, `@mui/lab` 9.0.0-beta.10 → 9.0.0-beta.11, `@mui/x-charts` 9.17.0 → 9.20.0, `@melloware/coloris` 0.25.1 → 0.26.0, the `@fontsource-variable` fonts 5.3.0 → 5.3.2 and `terser` 5.51.3 → 5.51.4.
+- **Python dependency updates**: `qrcode` 8.2 → 8.3.1, `google-auth-oauthlib` 1.5.0 → 1.6.0 and `pytest-env` 1.8.5 → 1.11.2 in `poetry.lock`. The version ranges for installs are unchanged.
+
 ## [7.26.0] - 2026-12-23
 
 ### Security
