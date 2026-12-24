@@ -6,6 +6,23 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.29.0] - 2026-12-24
+
+### Added
+
+- **Welcome screen for new organizations**: Until an organization has a course, its dashboard shows one main action, creating the first course, and the four steps to a first learner. Viewers still see the normal dashboard.
+- **What needs you, at the top of the dashboard**: A list of assignments waiting for review, learners who haven't confirmed their enrollment, and courses that are ready to enable, each with a button to where you handle it. People only see what their role can act on. Unconfirmed learners are listed from 1 to 30 days after they enroll.
+- **Your courses on the dashboard**: The five newest courses, with how many learners have finished. A course without learners links to its next step instead, for example "Enable the course". The enrolled learners total also shows how many joined in the last week.
+- **Help and guides link**: The platform menu links to this package's documentation. Set the new `HELP_URL` setting to your own help page, or to `None` to remove the link.
+- **"Unverified" in the learners filter**: The status filter on the learners page can now show learners who haven't confirmed their enrollment.
+
+### Changed
+
+- **Setup steps lead to a first learner**: The dashboard used to count an empty, disabled course as done. It now lists creating a course, publishing a lesson, enabling the course and enrolling a learner, with a button on the next step. Everyone who can edit courses sees these steps; the organization setup list is only shown to organization admins.
+- **"Create course" on the dashboard opens the form directly**: After you save, it continues to the new course.
+- **Clearer message on disabled courses**: If nothing is published yet, the message on the course page says to publish a lesson first. Viewers are no longer offered to enable the course.
+- **New dashboard sections**: `DASHBOARD.SECTIONS` accepts `needs_attention` and `courses`, and both are in the default list. If you set `SECTIONS` yourself, add them to show the new lists. The welcome screen is part of `setup_progress`.
+
 ## [7.28.0] - 2026-12-24
 
 ### Added
