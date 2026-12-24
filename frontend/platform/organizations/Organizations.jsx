@@ -7,8 +7,10 @@ import Chip from "@mui/material/Chip"
 import Dialog from "@mui/material/Dialog"
 import Grid from "@mui/material/Grid"
 import IconButton from "@mui/material/IconButton"
+import InputBase from "@mui/material/InputBase"
 import LinearProgress from "@mui/material/LinearProgress"
 import Link from "@mui/material/Link"
+import Pagination from "@mui/material/Pagination"
 import Paper from "@mui/material/Paper"
 import TableContainer from "@mui/material/TableContainer"
 import Table from "@mui/material/Table"
@@ -22,13 +24,17 @@ import PublicIcon from '@mui/icons-material/Public';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import LockIcon from '@mui/icons-material/Lock';
-import { useState, useEffect } from "react";
+import SearchIcon from '@mui/icons-material/Search';
+import { useState, useEffect, useRef } from "react";
 import render, { useAppContext } from "../../src/render";
 import apiClient from "../../src/apiClient.js";
 import { sanitizeEndpointUrl, sanitizeUrl } from '../../src/sanitizeUrl.js';
 import { lazy, Suspense } from "react";
 
 const OrganizationForm = lazy(() => import("./components/OrganizationForm.jsx"));
+
+const PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
 
 function Organizations() {
   const { localeMessages, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, isPlatformAdmin, isOrganizationAdmin } = useAppContext();
@@ -40,20 +46,57 @@ function Organizations() {
   const [organizations, setOrganizations] = useState([]);
   const [tableUpdates, setTableUpdates] = useState([]);
 
+  const [searchInput, setSearchInput] = useState('');
+  // Search and page change together, so a new search never requests the old page.
+  const [query, setQuery] = useState({ search: '', page: 1 });
+  const [totalPages, setTotalPages] = useState(1);
+  const searchTimeoutRef = useRef(null);
+
   useEffect(() => {
-    apiClient.get(`${apiBaseUrl}/organizations/`)
+    // Responses can arrive out of order while typing; only the latest one counts.
+    let isCurrent = true;
+    const params = new URLSearchParams({ page: query.page, page_size: PAGE_SIZE });
+    if (query.search) params.set('search', query.search);
+    apiClient.get(`${apiBaseUrl}/organizations/?${params.toString()}`)
     .then(data => {
+      if (!isCurrent) return;
       setOrganizations(data.organizations);
+      setTotalPages(data.total_pages);
+      // The API serves the nearest valid page, e.g. after the last row of a page is deleted.
+      setQuery(prev => prev.page === data.page ? prev : { ...prev, page: data.page });
     })
     .catch(error => {
-      console.error('Error fetching organizations:', error);
+      if (isCurrent) console.error('Error fetching organizations:', error);
     });
-  }, [tableUpdates]);
+    return () => { isCurrent = false; };
+  }, [tableUpdates, query]);
+
+  useEffect(() => () => window.clearTimeout(searchTimeoutRef.current), []);
+
+  const applySearch = (value) => {
+    window.clearTimeout(searchTimeoutRef.current);
+    const search = value.trim();
+    setQuery(prev => prev.search === search ? prev : { search, page: 1 });
+  };
+
+  const handleSearchChange = (event) => {
+    const { value } = event.target;
+    setSearchInput(value);
+    window.clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = window.setTimeout(() => applySearch(value), SEARCH_DEBOUNCE_MS);
+  };
 
   const handleSuccessFormSubmission = (data) => {
-    console.log('Organization created successfully:', data);
     setDialogOpen(false);
     setTableUpdates(prev => [...prev, data]);
+  };
+
+  const handleOrganizationCreated = () => {
+    window.clearTimeout(searchTimeoutRef.current);
+    setDialogOpen(false);
+    setSearchInput('');
+    // New organizations are listed last; the API resolves this to the last page.
+    setQuery({ search: '', page: Number.MAX_SAFE_INTEGER });
   };
 
   const handleFailedFormSubmission = (error) => {
@@ -98,15 +141,32 @@ function Organizations() {
     <Base breadCrumbList={[{label: localeMessages["organizations"], href: '#'}]} showOrganizationSwitcher={false}>
       <Grid size={12} sx={{ py: 2, pl: { xs: 0, sm: 2 } }}>
         <Box sx={{ p: { xs: 1, sm: 2 }, backgroundColor: 'background.box', boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 1px 4px rgba(0,0,0,0.04)', borderRadius: { xs: 0, sm: 2 }, minHeight: 300 }}>
-        {isPlatformAdmin && <Button variant="contained" startIcon={<AddIcon sx={{ marginLeft: direction == 'rtl' ? 1 : 0 }} />} sx={{ marginBottom: 2 }} onClick={() => {
-          setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><OrganizationForm
-            successCallback={handleSuccessFormSubmission}
-            failureCallback={handleFailedFormSubmission}
-            cancelCallback={() => setDialogOpen(false)}
-            createMode={true}
-          /></Suspense>);
-          setDialogOpen(true);
-        }}>{localeMessages["add_organization"]}</Button>}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2, alignItems: 'center' }}>
+          <Paper
+            variant="outlined"
+            sx={{ px: 0.5, display: 'flex', alignItems: 'center', width: { xs: '100%', sm: 320 }, height: 40, boxSizing: 'border-box' }}
+          >
+            <SearchIcon fontSize="small" sx={{ mx: 0.75, color: 'text.secondary' }} />
+            <InputBase
+              type="search"
+              sx={{ flex: 1, fontSize: '0.875rem' }}
+              placeholder={localeMessages["search_organizations"]}
+              inputProps={{ 'aria-label': localeMessages["search_organizations"] }}
+              value={searchInput}
+              onChange={handleSearchChange}
+              onKeyDown={(event) => { if (event.key === 'Enter') applySearch(searchInput); }}
+            />
+          </Paper>
+          {isPlatformAdmin && <Button variant="contained" startIcon={<AddIcon sx={{ marginLeft: direction == 'rtl' ? 1 : 0 }} />} sx={{ height: 40, marginInlineStart: 'auto' }} onClick={() => {
+            setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><OrganizationForm
+              successCallback={handleOrganizationCreated}
+              failureCallback={handleFailedFormSubmission}
+              cancelCallback={() => setDialogOpen(false)}
+              createMode={true}
+            /></Suspense>);
+            setDialogOpen(true);
+          }}>{localeMessages["add_organization"]}</Button>}
+        </Box>
 
         <TableContainer component={Paper}>
           <Table>
@@ -155,6 +215,14 @@ function Organizations() {
             </TableBody>
           </Table>
           </TableContainer>
+          {totalPages > 1 && (
+            <Pagination
+              sx={{ mt: 2 }}
+              count={totalPages}
+              page={query.page}
+              onChange={(_, page) => setQuery(prev => ({ ...prev, page }))}
+            />
+          )}
 
         </Box>
 

@@ -14,6 +14,7 @@ vi.mock('@mui/material', async () => ({
 const localeMessages = {
   organizations: 'Organizations',
   add_organization: 'Add Organization',
+  search_organizations: 'Search organizations...',
   name: 'Name',
   actions: 'Actions',
   private: 'Private',
@@ -32,7 +33,7 @@ const localeMessages = {
   remove_image: 'Remove',
 };
 
-function setupFetch(organizations = []) {
+function setupFetch(organizations = [], { totalPages = 1 } = {}) {
   global.fetch.mockImplementation((url) => {
     if (url.includes('/status/jobs/')) {
       return Promise.resolve({
@@ -43,12 +44,22 @@ function setupFetch(organizations = []) {
     if (url.includes('/organizations/')) {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ organizations }),
+        json: () => Promise.resolve({
+          organizations,
+          page: Number(new URL(url, 'http://localhost').searchParams.get('page')),
+          total_pages: totalPages,
+        }),
       });
     }
     return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
   });
 }
+
+const organizationRequests = () =>
+  global.fetch.mock.calls
+    .map(([url]) => new URL(url, 'http://localhost'))
+    .filter((url) => url.pathname.endsWith('/organizations/'))
+    .map((url) => Object.fromEntries(url.searchParams));
 
 describe('Organizations', () => {
   beforeEach(() => {
@@ -97,5 +108,28 @@ describe('Organizations', () => {
     await waitFor(() =>
       expect(screen.getByText('Confirm Deletion')).toBeInTheDocument()
     );
+  });
+
+  it('searches from the first page once typing pauses', async () => {
+    setupFetch([{ id: '1', name: 'Acme Corp', is_public: false }], { totalPages: 3 });
+    const user = userEvent.setup();
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+    await waitFor(() => expect(organizationRequests().at(-1)).toEqual({ page: '2', page_size: '20' }));
+    const requestsBeforeSearch = organizationRequests().length;
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search organizations...' }), 'cme');
+
+    await waitFor(() =>
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', search: 'cme' })
+    );
+    expect(organizationRequests()).toHaveLength(requestsBeforeSearch + 1);
+  });
+
+  it('hides pagination when there is a single page', async () => {
+    setupFetch([{ id: '1', name: 'Acme Corp', is_public: false }]);
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    await screen.findByText('Acme Corp');
+    expect(screen.queryByRole('navigation', { name: /pagination/i })).not.toBeInTheDocument();
   });
 });

@@ -38,6 +38,63 @@ def test_get_organizations_view_as_organization_user(client):
     assert response.json().get("organizations")[0].get("name") != "Second Org"
 
 
+@pytest.mark.parametrize("search", ["cond", "SECOND", "  org  "])
+def test_search_matches_any_part_of_the_name(superadmin_client, search):
+    Organization.objects.exclude(name="Second Org").update(name="Unrelated")
+    response = superadmin_client.get(get_url(), {"search": search})
+    assert [org["name"] for org in response.json()["organizations"]] == ["Second Org"]
+
+
+def test_search_does_not_reveal_organizations_of_others(viewer_client):
+    response = viewer_client.get(get_url(), {"search": "Second", "page": 1})
+    assert response.json()["organizations"] == []
+    assert response.json()["count"] == 0
+
+
+def test_list_is_complete_without_pagination_params(superadmin_client):
+    for i in range(25):
+        Organization.objects.create(name=f"Org {i}", description="")
+    data = superadmin_client.get(get_url()).json()
+    assert len(data["organizations"]) == 27
+    assert "page" not in data
+
+
+def test_pagination_covers_every_organization_once(superadmin_client):
+    for i in range(3):
+        Organization.objects.create(name=f"Org {i}", description="")
+    pages = [superadmin_client.get(get_url(), {"page": n, "page_size": 2}).json() for n in (1, 2, 3)]
+    assert [len(page["organizations"]) for page in pages] == [2, 2, 1]
+    assert [page["has_more"] for page in pages] == [True, True, False]
+    assert all(page["count"] == 5 and page["total_pages"] == 3 for page in pages)
+    ids = [org["id"] for page in pages for org in page["organizations"]]
+    assert ids == list(Organization.objects.order_by("id").values_list("id", flat=True))
+
+
+def test_pagination_applies_to_search_results(superadmin_client):
+    for i in range(3):
+        Organization.objects.create(name=f"North Academy {i}", description="")
+    data = superadmin_client.get(get_url(), {"search": "academy", "page": 2, "page_size": 2}).json()
+    assert [org["name"] for org in data["organizations"]] == ["North Academy 2"]
+    assert data["count"] == 3
+
+
+@pytest.mark.parametrize(
+    "params, page, page_size",
+    [
+        ({"page": 99, "page_size": 1}, 2, 1),
+        ({"page": "abc"}, 1, 20),
+        ({"page_size": "abc"}, 1, 20),
+        ({"page_size": 0}, 1, 1),
+        ({"page_size": 5000}, 1, 100),
+    ],
+)
+def test_pagination_tolerates_invalid_params(superadmin_client, params, page, page_size):
+    response = superadmin_client.get(get_url(), params)
+    assert response.status_code == 200
+    assert response.json()["page"] == page
+    assert response.json()["page_size"] == page_size
+
+
 def test_get_organizations_view_as_anonymous(anonymous_client):
     response = anonymous_client.get(get_url())
     assert response.status_code == 401

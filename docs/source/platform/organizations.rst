@@ -62,6 +62,13 @@ Managing Organizations
    :alt: Organization Edit Interface
    :align: center
 
+Finding an Organization
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Type in the search box above the list to show only the organizations whose name contains
+the text, anywhere in the name and regardless of case. The list shows 20 organizations per
+page.
+
 Organization Details
 ~~~~~~~~~~~~~~~~~~~~
 
