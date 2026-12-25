@@ -6,6 +6,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.30.0] - 2026-12-25
+
+### Added
+
+- **Draft organizations**: An organization now has a status, **Draft** or **Published**, so you can prepare it before anyone outside sees it. A draft's organization page and course pages return 404, even if it is set to public. Its public setting is kept and applies once you publish. Existing organizations become published, and new ones are published unless you choose Draft. Run `python manage.py migrate` when you upgrade.
+- **Drafts take no new sign-ups**: Enrolling through the public form, a form embedded on another site or an email to the course is turned off for a draft. Enrollment emails are ignored without a reply and are not picked up after publishing. Members and the organization API can still enroll learners, and learners who already signed up can confirm, get their emails and unsubscribe. Newsletter sign-ups stay open. If you use your own `IMAP_INTERFACE`, add this check to it yourself.
+- **Status in the organization form and list**: Set the status when you create or edit an organization. The organizations page labels drafts and has a filter for published or draft organizations, which works together with the search.
+- **`status` in the platform API**: Organization responses include `status` (`draft` or `published`). You can send it when you create or update an organization, and filter the list with `?status=draft` or `?status=published`.
+
+### Changed
+
+- **`cryptography` 50.0.2 → 51.0.1**: Installs now require `>=51.0.1,<51.1.0`, so `cryptography` is updated when you upgrade. If your project pins an older version, change that pin first.
+- **Development dependencies**: `mypy` 2.4.1 → 2.5.0, `types-qrcode` 8.2.0.20260518 → 8.3.0.20261218 and `@testing-library/jest-dom` 7.0.1 → 8.0.0. `django-email-learning` does not install any of them.
+
 ## [7.29.1] - 2026-12-24
 
 ### Security
