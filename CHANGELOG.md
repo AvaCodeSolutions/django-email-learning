@@ -6,6 +6,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.31.1] - 2026-12-25
+
+### Fixed
+
+- **Uneven rows in the completion funnel**: On the analytics page, long titles wrapped onto several lines and made their rows taller, which distorted the shape of the funnel. Each title now stays on one line, and one that doesn't fit is shortened with "…"; hover over it to see it in full. The title column is also wider on larger screens.
+
 ## [7.31.0] - 2026-12-25
 
 ### Added
