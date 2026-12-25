@@ -6,6 +6,33 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.30.1] - 2026-12-25
+
+### Security
+
+- **Assignment submissions could take other people's private files**: Fixed a vulnerability where a learner with an assignment link, who knew or guessed where another private file was stored, could submit that file as their own, including one from another organization. The original was deleted, and staff who review the learner's assignment could open the file. A submission now only accepts files uploaded for that same assignment. All versions from 0.3.9 to 7.30.0 are affected. Upgrading is recommended for all users. Thanks to [@Yanchon918s](https://github.com/Yanchon918s) for the report. (GHSA-487m-9v6q-hxqq)
+
+  Upgrading does not bring back files that were already taken. To find submissions whose file is missing, and submissions that may show an old version (see below), run this in `python manage.py shell`:
+
+  ```python
+  from django_email_learning.models import AssignmentSubmission
+  from django_email_learning.services.utils import PRIVATE_FILE_STORAGE
+
+  for submission in AssignmentSubmission.objects.exclude(file_submission=None).exclude(file_submission=""):
+      name = submission.file_submission.name
+      if not PRIVATE_FILE_STORAGE.exists(name):
+          print("File missing:", submission.pk, name)
+      elif len(PRIVATE_FILE_STORAGE.listdir(name.rsplit("/", 1)[0])[1]) > 1:
+          print("Several files, check for a newer one:", submission.pk, name)
+  ```
+
+  A missing file can also have another cause, such as a manual cleanup. Several files are normal when a learner resubmitted a file with a different name.
+
+### Fixed
+
+- **Reviewers saw the old file after a resubmission**: When a learner resubmitted a file with the same name as before, the submission kept showing the earlier file. It now shows the new one. Resubmissions made before upgrading are not corrected, but the newer file is still in the same folder of your private file storage.
+- **Clear message when a submitted file is refused**: A file that is missing or larger than 10 MB now shows the learner what is wrong. It used to cause a server error.
+
 ## [7.30.0] - 2026-12-25
 
 ### Added
