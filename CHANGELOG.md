@@ -6,6 +6,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.32.1] - 2026-12-25
+
+### Fixed
+
+- **Learners who skip part of a course were counted on the main path**: A track without content can be used to skip part of a course, for example when a learner answers that they don't want the optional lessons. The completion funnel counted those learners on the main path, so the skipped content looked like a drop, and the **Tracks** table on the course's Analytics tab showed no one on the track. They now have a route of their own in the funnel and are counted in the table. This includes learners who already took such a track; there is nothing to migrate.
+
 ## [7.32.0] - 2026-12-25
 
 ### Added
