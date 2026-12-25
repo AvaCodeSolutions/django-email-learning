@@ -2384,14 +2384,14 @@ files = [
 
 [[package]]
 name = "types-qrcode"
-version = "8.2.0.20260518"
+version = "8.3.0.20261218"
 description = "Typing stubs for qrcode"
 optional = false
 python-versions = ">=3.10"
 groups = ["dev"]
 files = [
-    {file = "types_qrcode-8.2.0.20260518-py3-none-any.whl", hash = "sha256:7dc344a5877a92c03e2ceeda33bc91af1e09cc8b574b87729c4b66ccb46b0f55"},
-    {file = "types_qrcode-8.2.0.20260518.tar.gz", hash = "sha256:5079a2bf5fe57c8c44ae16867c5b41520522b58d21bb07e886770b7413160b04"},
+    {file = "types_qrcode-8.3.0.20261218-py3-none-any.whl", hash = "sha256:28594fc6203955d230d1013325ea9adc4c44929f3a86cfe50d6cabdce71411fd"},
+    {file = "types_qrcode-8.3.0.20261218.tar.gz", hash = "sha256:c55b98c74d6bd53388375f68e64e633366fad03c44621db02e81a99c30ed7d6a"},
 ]
 
 [package.dependencies]
