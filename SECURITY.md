@@ -2,12 +2,14 @@
 
 ## Supported Versions
 
-Only `2.0.0` and later receive security fixes. Versions before `2.0.0`, including the `1.19.0+` releases that previously addressed an earlier vulnerability, are no longer supported — upgrade to `2.0.0` or later before relying on this project in production.
+Only the [latest release](https://pypi.org/project/django-email-learning/) receives security fixes. Fixes ship in a new release and are not backported to earlier versions, so upgrade to the latest release to get them.
 
-| Version  | Supported           |
-| -------- | ------------------- |
-| >= 2.0.0 | :white_check_mark:  |
-| < 2.0.0  | :x:                 |
+| Version             | Supported          |
+| ------------------- | ------------------ |
+| Latest release      | :white_check_mark: |
+| Any earlier version | :x:                |
+
+Fixed vulnerabilities, with the affected and patched versions, are listed in the [security advisories](https://github.com/AvaCodeSolutions/django-email-learning/security/advisories).
 
 ## Reporting a Vulnerability
 
