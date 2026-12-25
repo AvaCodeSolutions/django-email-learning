@@ -6,6 +6,16 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.32.0] - 2026-12-25
+
+### Added
+
+- **A completion funnel for each route**: On the analytics page, a course that branches now has a separate funnel for each route learners took, such as "Main path → Remedial". Each one lists only the content on that route, in the order learners receive it, so content a route skips no longer looks like learners leaving. The five most common routes are shown, and any others are summed up in one line. A funnel for all learners up to the first branch comes first, so those who stop before they are routed are still counted. Courses that don't branch keep their single funnel.
+
+### Changed
+
+- **The completion funnel API returns routes**: `GET /api/analytics/organizations/<organization_id>/completion-funnel/` has a new `branching_courses` field with the funnel of each route. The items in `data` are the same, but content on the main path now comes before content on tracks. If you relied on them being sorted by `priority` alone, sort them yourself.
+
 ## [7.31.1] - 2026-12-25
 
 ### Fixed
