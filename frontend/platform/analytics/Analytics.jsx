@@ -133,7 +133,8 @@ function FunnelGroup({ items, color }) {
                 <Box key={row.course_content_id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <Typography
                         variant="body2"
-                        sx={{ minWidth: 180, width: 180, flexShrink: 0, fontSize: '0.8rem', lineHeight: 1.3 }}
+                        noWrap
+                        sx={{ width: { xs: 180, md: 300 }, flexShrink: 0, fontSize: '0.8rem', lineHeight: 1.3 }}
                         title={row.title}
                     >
                         {row.title}
