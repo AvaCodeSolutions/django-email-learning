@@ -60,15 +60,16 @@ function Organization() {
     const [generalInfoFormKey, setGeneralInfoFormKey] = useState(0);
     const [publicUrlCopied, setPublicUrlCopied] = useState(false);
 
-    const { localeMessages, direction, userRole, isOrganizationAdmin, isPlatformAdmin, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, organizationId, currentUserId, availableFeatures = [], organizationCustomTabs = [] } = useAppContext();
+    const { localeMessages, direction, userRole, isOrganizationAdmin, isPlatformAdmin, organizationLocked, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, organizationId, currentUserId, availableFeatures = [], organizationCustomTabs = [] } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
-    const canEditOrganization = isPlatformAdmin || isOrganizationAdmin;
+    const canManageOrganization = isPlatformAdmin || isOrganizationAdmin;
+    const canEditOrganization = canManageOrganization && !organizationLocked;
 
     const newslettersEnabled = availableFeatures.includes('newsletters');
     const createNewsletterEnabled = availableFeatures.includes('create_newsletter');
     const organizationApiEnabled = availableFeatures.includes('organization_api');
-    const canManageApiKeys = canEditOrganization && organizationApiEnabled;
+    const canSeeApiKeys = canManageOrganization && organizationApiEnabled;
     const [canAddMember, setCanAddMember] = useState(availableFeatures.includes('can_add_member'));
 
     // ?tab=<name> opens a specific tab on load; anything unknown - or a tab this
@@ -77,7 +78,7 @@ function Organization() {
         'general_info',
         'members',
         ...(newslettersEnabled ? ['newsletters'] : []),
-        ...(canManageApiKeys ? ['api_keys'] : []),
+        ...(canSeeApiKeys ? ['api_keys'] : []),
     ];
     // Tabs the deployment adds through ORGANIZATION.CUSTOM_TABS, after the built-in
     // ones. A name that clashes with a built-in tab would make ?tab=<name> ambiguous,
@@ -120,7 +121,7 @@ function Organization() {
             refreshNewsletters();
         }
 
-        if (canManageApiKeys) {
+        if (canSeeApiKeys) {
             refreshApiKeys();
         }
     }, []);
@@ -151,7 +152,7 @@ function Organization() {
             showOrganizationSwitcher={false}
         >
             <Grid size={12} sx={{ py: 2, px: { xs: 0, sm: 4 } }}>
-                {organization && organization.is_public && organization.status !== 'draft' && organization.public_url && (
+                {organization && organization.is_public && organization.status !== 'inactive' && organization.public_url && (
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', mx: { xs: 2, sm: 0 }, mb: 1 }}>
                         <Box
                             sx={{
@@ -230,7 +231,7 @@ function Organization() {
                                 label={localeMessages["newsletters"]}
                             />
                         )}
-                        {canManageApiKeys && (
+                        {canSeeApiKeys && (
                             <Tab
                                 value="api_keys"
                                 icon={<VpnKeyOutlinedIcon fontSize="small" />}
@@ -304,7 +305,7 @@ function Organization() {
                                 <Button
                                     variant="contained"
                                     color="secondary"
-                                    disabled={!canAddMember}
+                                    disabled={!canAddMember || organizationLocked}
                                     onClick={() => showDialog(
                                         <Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}>
                                             <UserForm
@@ -401,7 +402,7 @@ function Organization() {
                         {/* Newsletters tab */}
                         {newslettersEnabled && activeTab === 'newsletters' && (
                             <>
-                                {createNewsletterEnabled && isOrganizationAdmin && (
+                                {createNewsletterEnabled && isOrganizationAdmin && !organizationLocked && (
                                     <Button
                                         variant="contained"
                                         color="secondary"
@@ -423,7 +424,7 @@ function Organization() {
                                                         <TableCell>{localeMessages["newsletter_title"]}</TableCell>
                                                         <TableCell>{localeMessages["newsletter_language"]}</TableCell>
                                                         <TableCell>{localeMessages["newsletter_subscribers"]}</TableCell>
-                                                        {isOrganizationAdmin && <TableCell align={direction === 'rtl' ? 'left' : 'right'}>{localeMessages["actions"]}</TableCell>}
+                                                        {isOrganizationAdmin && !organizationLocked && <TableCell align={direction === 'rtl' ? 'left' : 'right'}>{localeMessages["actions"]}</TableCell>}
                                                     </TableRow>
                                                 </TableHead>
                                                 <TableBody>
@@ -434,7 +435,7 @@ function Organization() {
                                                             </TableCell>
                                                             <TableCell>{nl.language}</TableCell>
                                                             <TableCell>{nl.subscriber_count}</TableCell>
-                                                            {isOrganizationAdmin && (
+                                                            {isOrganizationAdmin && !organizationLocked && (
                                                                 <TableCell align={direction === 'rtl' ? 'left' : 'right'}>
                                                                     <IconButton
                                                                         aria-label={`Delete ${nl.title}`}
@@ -461,12 +462,13 @@ function Organization() {
                         )}
 
                         {/* API keys tab */}
-                        {canManageApiKeys && activeTab === 'api_keys' && (
+                        {canSeeApiKeys && activeTab === 'api_keys' && (
                             <>
                                 <Typography variant="body2" sx={{ mb: 2 }}>{localeMessages["api_keys_intro"]}</Typography>
                                 <Button
                                     variant="contained"
                                     color="secondary"
+                                    disabled={organizationLocked}
                                     onClick={() => showDialog(
                                         <Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}>
                                             <ApiKeyForm
@@ -539,7 +541,7 @@ function Organization() {
                                                             <TableCell>{apiKey.created_at}</TableCell>
                                                             <TableCell>{apiKey.last_used_at || localeMessages["never_used"]}</TableCell>
                                                             <TableCell align={direction === 'rtl' ? 'left' : 'right'}>
-                                                                {status !== 'revoked' && (
+                                                                {status !== 'revoked' && !organizationLocked && (
                                                                     <IconButton
                                                                         aria-label={`Revoke ${apiKey.name}`}
                                                                         onClick={() => showDialog(

@@ -10,6 +10,7 @@ from django_email_learning.models import (
     Learner,
     Newsletter,
     NewsletterSubscriber,
+    Organization,
 )
 
 URL = reverse("django_email_learning:api_v1:enrollments")
@@ -234,3 +235,15 @@ def test_rate_limit_is_per_key(api_client, auth, enabled_course, db):
         assert _post(api_client, auth, email="a@example.com", course_slug=enabled_course.slug).status_code == 201
         assert _post(api_client, auth, email="b@example.com", course_slug=enabled_course.slug).status_code == 429
         assert _post(api_client, other_auth, email="c@example.com", course_slug=enabled_course.slug).status_code == 201
+
+
+def test_an_inactive_organization_takes_no_enrollments(api_client, auth, enabled_course):
+    Organization.objects.filter(id=1).update(status=Organization.Status.INACTIVE)
+
+    response = _post(api_client, auth, email="learner@example.com", course_slug=enabled_course.slug)
+
+    assert response.status_code == 403
+    assert "inactive" in response.json()["error"]
+    assert not Learner.objects.filter(email="learner@example.com").exists()
+    ping = api_client.get(reverse("django_email_learning:api_v1:ping"), **auth)
+    assert ping.status_code == 200

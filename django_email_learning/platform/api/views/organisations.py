@@ -18,6 +18,7 @@ from django_email_learning.decorators import (
     accessible_for,
     is_an_organization_member,
     is_platform_admin,
+    user_is_platform_admin,
 )
 from django_email_learning.error_responses import log_and_conflict_response
 from django_email_learning.models import (
@@ -42,7 +43,7 @@ class OrganizationsView(View):
     def get(self, request, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         """
         List the organizations the user can access, optionally narrowed to names
-        containing ``search`` and to one ``status`` (``draft`` or ``published``).
+        containing ``search`` and to one ``status`` (``active`` or ``inactive``).
 
         Pagination is opt-in through ``page`` or ``page_size``: without either, every
         match is returned, because the organization switcher needs the complete list.
@@ -219,6 +220,11 @@ class SingleOrganizationView(View):
             payload = json.loads(request.body)
             serializer = serializers.UpdateOrganizationRequest.model_validate(payload)
             organization = Organization.objects.get(id=kwargs["organization_id"])
+            changes_status = serializer.status is not None and serializer.status != organization.status
+            if changes_status and not user_is_platform_admin(request.user):
+                return JsonResponse(
+                    {"error": "Only platform admins can change the status of an organization."}, status=403
+                )
             if serializer.name is not None:
                 organization.name = serializer.name
             if serializer.description is not None:

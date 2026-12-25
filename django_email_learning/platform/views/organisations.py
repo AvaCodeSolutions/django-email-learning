@@ -45,10 +45,10 @@ class Organizations(BasePlatformView):
             "create": _("Create"),
             "update": _("Update"),
             "organization_status": _("Status"),
-            "organization_status_draft": _("Draft"),
-            "organization_status_published": _("Published"),
+            "organization_status_active": _("Active"),
+            "organization_status_inactive": _("Inactive"),
             "organization_status_helper_text": _(
-                "The public pages of a draft organization stay hidden, even if it is set to public below."
+                "Members of an inactive organization can view its data but not change it. Its public pages are hidden."
             ),
             "organization_is_public": _("Public Organization"),
             "organization_is_public_helper_text": _(
@@ -178,10 +178,10 @@ class SingleOrganization(BasePlatformView):
             "create": _("Create"),
             "update": _("Update"),
             "organization_status": _("Status"),
-            "organization_status_draft": _("Draft"),
-            "organization_status_published": _("Published"),
+            "organization_status_active": _("Active"),
+            "organization_status_inactive": _("Inactive"),
             "organization_status_helper_text": _(
-                "The public pages of a draft organization stay hidden, even if it is set to public below."
+                "Members of an inactive organization can view its data but not change it. Its public pages are hidden."
             ),
             "organization_is_public": _("Public Organization"),
             "organization_is_public_helper_text": _(

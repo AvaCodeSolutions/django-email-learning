@@ -226,7 +226,8 @@ Responses:
 * ``201`` — enrolled, with the created enrollment in the body; its ``status``
   is ``active``, or ``unverified`` when ``verified`` was ``false``
 * ``200`` ``{"status": "already_enrolled"}`` — a non-deactivated enrollment already exists
-* ``403`` — the email is blocked, or the organization is at its learner cap
+* ``403`` — the email is blocked, or the organization is at its learner cap or
+  :doc:`inactive <../platform/organizations>`
 * ``404`` — no such enabled course in this organization
 * ``500`` — the enrollment could not be completed; nothing was created, so the
   request is safe to retry

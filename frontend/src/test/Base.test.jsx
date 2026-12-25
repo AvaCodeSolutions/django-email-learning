@@ -40,6 +40,21 @@ describe('Base', () => {
     expect(screen.getByText('Page content')).toBeInTheDocument();
   });
 
+  it.each([
+    ['nothing while the organization is not locked', {}, false, null],
+    ['the message without a configured link', { organizationLocked: true }, true, null],
+    ['the message and the link', { organizationLocked: true, inactiveOrganizationUrl: 'https://example.com/plans/' }, true, 'https://example.com/plans/'],
+  ])('shows %s', (_, context, hasBanner, href) => {
+    renderWithProviders(<Base breadCrumbList={[]}><div /></Base>, {
+      appContext: {
+        localeMessages: { organization_inactive_message: 'This organization is inactive.', organization_inactive_link: 'Learn more' },
+        ...context,
+      },
+    });
+    expect(Boolean(screen.queryByText('This organization is inactive.'))).toBe(hasBanner);
+    expect(screen.queryByRole('link', { name: 'Learn more' })?.getAttribute('href') ?? null).toBe(href);
+  });
+
   it('renders a single breadcrumb as the active (non-linked) crumb', () => {
     renderWithProviders(
       <Base breadCrumbList={[{ label: 'Dashboard', href: '/dashboard' }]}>

@@ -233,10 +233,10 @@ def test_embed_enroll_view_rate_limits_by_token_isolated_per_organization(
     assert other_response.status_code == 200
 
 
-def test_embed_enroll_view_rejects_draft_organization(anonymous_client, course, embed_token, settings):
+def test_embed_enroll_view_rejects_inactive_organization(anonymous_client, course, embed_token, settings):
     course.enabled = True
     course.save()
-    Organization.objects.filter(id=course.organization_id).update(status=Organization.Status.DRAFT)
+    Organization.objects.filter(id=course.organization_id).update(status=Organization.Status.INACTIVE)
     settings.DJANGO_EMAIL_LEARNING = {
         **settings.DJANGO_EMAIL_LEARNING,
         "EMBEDDABLE_ENROLLMENT_ENABLED": True,

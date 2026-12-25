@@ -491,17 +491,19 @@ function Dashboard() {
   const {
     localeMessages, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, greetingName, activeOrganizationName,
     dashboardSetup = {}, dashboardStats = {}, dashboardTasks = [], dashboardTasksHeading, dashboardCourses = [], availableFeatures = [],
-    dashboardSections, dashboardCustomComponents = {}, isPlatformAdmin, isOrganizationAdmin, userRole, organizationIsPublic, organizationPublicUrl,
+    dashboardSections, dashboardCustomComponents = {}, isPlatformAdmin, isOrganizationAdmin: hasAdminRole, organizationLocked, userRole, organizationIsPublic, organizationPublicUrl,
   } = useAppContext();
   const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
   const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
   const [organizationId, setOrganizationId] = useState(null);
   const [jobHealth, setJobHealth] = useState(null);
 
+  // Everything the dashboard offers an admin changes the organization.
+  const isOrganizationAdmin = Boolean(hasAdminRole) && !organizationLocked;
   const newslettersEnabled = availableFeatures.includes('newsletters');
   const canAuthor = Boolean(userRole) && userRole !== 'viewer';
   // Newsletters are created on the organization page, which only its admins can open.
-  const canCreateNewsletter = Boolean(isOrganizationAdmin) && newslettersEnabled && availableFeatures.includes('create_newsletter');
+  const canCreateNewsletter = isOrganizationAdmin && newslettersEnabled && availableFeatures.includes('create_newsletter');
 
   useEffect(() => {
     // Job status is platform-admin only, so the delivery health card below is

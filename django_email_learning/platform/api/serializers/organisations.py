@@ -113,7 +113,7 @@ class CreateOrganizationRequest(BaseModel):
     logo: Optional[str] = Field(None, examples=["/path/to/logo.png"])
     social_links: list[SocialLinkRequest] = Field(default_factory=list)
     is_public: bool = Field(default=True, examples=[True])
-    status: Organization.Status = Field(default=Organization.Status.PUBLISHED, examples=["published"])
+    status: Organization.Status = Field(default=Organization.Status.ACTIVE, examples=["active"])
     brand_color: str = Field(default="#4A5EC0", examples=["#4A5EC0"])
 
     @field_validator("name")
@@ -169,7 +169,7 @@ class UpdateOrganizationRequest(BaseModel):
     logo: Optional[str] = Field(None, examples=["/path/to/logo.png"])
     remove_logo: Optional[bool] = Field(None, examples=[True])
     is_public: Optional[bool] = Field(None, examples=[True])
-    status: Optional[Organization.Status] = Field(None, examples=["published"])
+    status: Optional[Organization.Status] = Field(None, examples=["active"])
     brand_color: Optional[str] = Field(None, examples=["#4A5EC0"])
 
     @field_validator("name")

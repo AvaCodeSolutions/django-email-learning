@@ -93,6 +93,8 @@ class Dashboard(BasePlatformView):
     def get_tasks(organization_id: str, app_context: Dict[str, Any], has_enrollment: bool) -> List[Dict[str, Any]]:
         """What is waiting for this user, limited to what their role lets them act on."""
         tasks: List[Dict[str, Any]] = []
+        if app_context["organizationLocked"]:
+            return tasks
         role = app_context["userRole"]
         if app_context["isInstructor"]:
             tasks += review_tasks(organization_id)

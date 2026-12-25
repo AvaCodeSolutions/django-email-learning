@@ -72,7 +72,7 @@ def _perform_enrollment(
             slug=course_slug,
             organization_id=organization_id,
             is_public=True,
-            organization__status=Organization.Status.PUBLISHED,
+            organization__status=Organization.Status.ACTIVE,
         )
     except Course.DoesNotExist:
         return JsonResponse({"error": "Course not found"}, status=404)
@@ -138,9 +138,11 @@ def _perform_newsletter_subscribe(
 ) -> JsonResponse:
     newsletters = {
         n.id: n
-        for n in Newsletter.objects.filter(id__in=newsletter_ids, organization_id=organization_id).select_related(
-            "organization"
-        )
+        for n in Newsletter.objects.filter(
+            id__in=newsletter_ids,
+            organization_id=organization_id,
+            organization__status=Organization.Status.ACTIVE,
+        ).select_related("organization")
     }
 
     invalid = set(newsletter_ids) - set(newsletters)

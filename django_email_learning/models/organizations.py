@@ -96,8 +96,8 @@ def domain_wide_email_enabled() -> bool:
 
 class Organization(models.Model):
     class Status(models.TextChoices):
-        DRAFT = "draft", "Draft"
-        PUBLISHED = "published", "Published"
+        ACTIVE = "active", "Active"
+        INACTIVE = "inactive", "Inactive"
 
     name = models.CharField(max_length=MAX_ORGANIZATION_NAME_LENGTH, validators=[validate_organization_name])
     logo = models.ImageField(upload_to="organization_logos/", null=True, blank=True)
@@ -107,9 +107,10 @@ class Organization(models.Model):
     favicon = models.ImageField(upload_to="organization_logos/", null=True, blank=True, editable=False)
     description = models.TextField(null=True, blank=True, validators=[MaxLengthValidator(1000)])
     is_public = models.BooleanField(default=True)
-    # Whether the organization is ready to be seen. A draft has no public pages,
-    # whatever is_public says; is_public is the visibility it has once published.
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PUBLISHED)
+    # Whether the organization may operate. An inactive one is read-only for its
+    # members and has no public pages, whatever is_public says. Only platform admins
+    # and the host project may change it; an organization's own admins must not.
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     brand_color = models.CharField(max_length=7, default="#4A5EC0", validators=[hex_color_validator])
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
@@ -260,8 +261,12 @@ class Organization(models.Model):
         return reverse(public_url_name("organization"), kwargs={"organization_slug": self.slug})
 
     @property
+    def is_active(self) -> bool:
+        return self.status == self.Status.ACTIVE
+
+    @property
     def has_public_page(self) -> bool:
-        return self.is_public and self.status == self.Status.PUBLISHED
+        return self.is_public and self.is_active
 
     @property
     def public_url(self) -> str | None:

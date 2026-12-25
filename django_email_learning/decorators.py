@@ -5,12 +5,35 @@ from django.core.exceptions import ImproperlyConfigured
 from django.http import JsonResponse
 
 from django_email_learning.apps import PLATFORM_ADMIN_GROUP_NAME
-from django_email_learning.models import ApiKeyType, OrganizationUser
+from django_email_learning.models import ApiKeyType, Organization, OrganizationUser
 from django_email_learning.services.api_key_service import (
     ApiKeyAuthenticationError,
     authenticate_token,
     extract_bearer_token,
 )
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+INACTIVE_ORGANIZATION_ERROR = "This organization is inactive. Its data can be viewed but not changed."
+
+
+def user_is_platform_admin(user: typing.Any) -> bool:
+    return user.is_superuser or user.groups.filter(name=PLATFORM_ADMIN_GROUP_NAME).exists()
+
+
+def refuse_change_to_inactive_organization(
+    request: typing.Any, organization_id: typing.Any
+) -> typing.Optional[JsonResponse]:
+    """Returns a 403 for a request that would change an inactive organization, or
+    ``None`` if the request may go ahead. Reading is always allowed, and platform
+    admins may change any organization.
+    """
+    if request.method in SAFE_METHODS:
+        return None
+    if not Organization.objects.filter(id=organization_id, status=Organization.Status.INACTIVE).exists():
+        return None
+    if user_is_platform_admin(request.user):
+        return None
+    return JsonResponse({"error": INACTIVE_ORGANIZATION_ERROR}, status=403)
 
 
 def is_platform_admin() -> typing.Callable:
@@ -20,10 +43,7 @@ def is_platform_admin() -> typing.Callable:
             if not request.user.is_authenticated:
                 return JsonResponse({"error": "Unauthorized"}, status=401)
 
-            if (
-                not request.user.is_superuser
-                and not request.user.groups.filter(name=PLATFORM_ADMIN_GROUP_NAME).exists()
-            ):
+            if not user_is_platform_admin(request.user):
                 return JsonResponse({"error": "Forbidden"}, status=403)
             return view_func(request, *view_args, **view_kwargs)
 
@@ -54,6 +74,9 @@ def accessible_for(roles: set[str]) -> typing.Callable:
                 ).exists()
                 if not has_access:
                     return JsonResponse({"error": "Forbidden"}, status=403)
+                refusal = refuse_change_to_inactive_organization(request, view_kwargs["organization_id"])
+                if refusal:
+                    return refusal
             return view_func(request, *view_args, **view_kwargs)
 
         return _wrapped_view
@@ -106,7 +129,15 @@ def is_an_organization_member(
     only_admin: bool = False,
     resolve_org_id: typing.Optional[typing.Callable] = None,
     allow_active_org_fallback: bool = False,
+    allow_inactive: bool = False,
 ) -> typing.Callable:
+    """Requires membership of the organization the request is about.
+
+    Requests that would change an inactive organization are refused, unless
+    ``allow_inactive`` is set. Set it only for a view that changes nothing in the
+    organization itself.
+    """
+
     def decorator(view_func: typing.Callable) -> typing.Callable:
         @wraps(view_func)
         def _wrapped_view(request, *view_args, **view_kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
@@ -131,6 +162,10 @@ def is_an_organization_member(
                     qs = qs.filter(role="admin")
                 if not qs.exists():
                     return JsonResponse({"error": "Forbidden"}, status=403)
+                if not allow_inactive:
+                    refusal = refuse_change_to_inactive_organization(request, organization_id)
+                    if refusal:
+                        return refusal
             return view_func(request, *view_args, **view_kwargs)
 
         return _wrapped_view

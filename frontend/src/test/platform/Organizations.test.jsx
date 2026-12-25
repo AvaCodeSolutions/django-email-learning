@@ -20,8 +20,8 @@ const localeMessages = {
   private: 'Private',
   all_statuses: 'All statuses',
   organization_status: 'Status',
-  organization_status_draft: 'Draft',
-  organization_status_published: 'Published',
+  organization_status_inactive: 'Inactive',
+  organization_status_active: 'Active',
   confirm_deletion: 'Confirm Deletion',
   are_you_sure_delete_org: 'Are you sure you want to delete ORGANIZATION_NAME?',
   cancel: 'Cancel',
@@ -131,36 +131,46 @@ describe('Organizations', () => {
   });
 
   it('filters by status from the first page and keeps the filter while searching', async () => {
-    setupFetch([{ id: '1', name: 'Acme Corp', is_public: true, status: 'published' }], { totalPages: 3 });
+    setupFetch([{ id: '1', name: 'Acme Corp', is_public: true, status: 'active' }], { totalPages: 3 });
     const user = userEvent.setup();
     renderWithProviders(<Organizations />, { appContext: { localeMessages } });
     await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
 
     await user.click(screen.getByRole('combobox', { name: /Status|All statuses/ }));
-    await user.click(await screen.findByRole('option', { name: 'Draft' }));
+    await user.click(await screen.findByRole('option', { name: 'Inactive' }));
     await waitFor(() =>
-      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'draft' })
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'inactive' })
     );
 
     await user.type(screen.getByRole('searchbox', { name: 'Search organizations...' }), 'cme');
     await waitFor(() =>
-      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'draft', search: 'cme' })
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'inactive', search: 'cme' })
     );
   });
 
-  it('marks only draft organizations and disables their public page button', async () => {
+  it('marks only inactive organizations and disables their public page button', async () => {
     setupFetch([
-      { id: '1', name: 'Live Org', is_public: true, status: 'published' },
-      { id: '2', name: 'Draft Org', is_public: true, status: 'draft' },
+      { id: '1', name: 'Live Org', is_public: true, status: 'active' },
+      { id: '2', name: 'Paused Org', is_public: true, status: 'inactive' },
     ]);
     renderWithProviders(<Organizations />, { appContext: { localeMessages } });
-    const draftRow = (await screen.findByText('Draft Org')).closest('tr');
+    const inactiveRow = (await screen.findByText('Paused Org')).closest('tr');
     const liveRow = screen.getByText('Live Org').closest('tr');
 
-    expect(within(draftRow).getByText('Draft')).toBeInTheDocument();
-    expect(within(draftRow).getByRole('button')).toBeDisabled();
-    expect(within(liveRow).queryByText('Draft')).not.toBeInTheDocument();
+    expect(within(inactiveRow).getByText('Inactive')).toBeInTheDocument();
+    expect(within(inactiveRow).getByRole('button')).toBeDisabled();
+    expect(within(liveRow).queryByText('Inactive')).not.toBeInTheDocument();
     expect(within(liveRow).getByRole('button')).toBeEnabled();
+  });
+
+  it.each([
+    ['only platform admins', { isOrganizationAdmin: true }, 1],
+    ['platform admins', { isOrganizationAdmin: true, canChangeOrganizationStatus: true }, 2],
+  ])('lets %s edit an inactive organization', async (_, roles, buttonCount) => {
+    setupFetch([{ id: '2', name: 'Paused Org', is_public: true, status: 'inactive' }]);
+    renderWithProviders(<Organizations />, { appContext: { localeMessages, ...roles } });
+    const row = (await screen.findByText('Paused Org')).closest('tr');
+    expect(within(row).getAllByRole('button')).toHaveLength(buttonCount);
   });
 
   it('hides pagination when there is a single page', async () => {

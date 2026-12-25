@@ -41,18 +41,18 @@ def test_enroll_executes_enroll_command_for_existing_course(db, course):
     enroll_command_cls.return_value.execute.assert_called_once()
 
 
-def test_enroll_by_email_is_ignored_for_draft_organization(db, course):
+def test_enroll_by_email_is_ignored_for_inactive_organization(db, course):
     course.enabled = True
     course.save()
     organization = course.imap_connection.organization
     message = _build_email_message(subject=f"enroll {course.slug}", from_email="student@example.com")
 
-    organization.status = Organization.Status.DRAFT
+    organization.status = Organization.Status.INACTIVE
     organization.save()
     ImapInterface().handle_email_message(message, course.imap_connection)
     assert not Learner.objects.filter(email="student@example.com").exists()
 
-    organization.status = Organization.Status.PUBLISHED
+    organization.status = Organization.Status.ACTIVE
     organization.save()
     ImapInterface().handle_email_message(message, course.imap_connection)
     assert Enrollment.objects.filter(learner__email="student@example.com", course=course).exists()

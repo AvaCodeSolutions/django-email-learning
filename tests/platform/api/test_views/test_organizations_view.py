@@ -454,36 +454,36 @@ def test_update_organization_rejects_invalid_brand_color(superadmin_client):
     assert response.status_code == 400
 
 
-def test_organizations_are_published_by_default(superadmin_client):
+def test_organizations_are_active_by_default(superadmin_client):
     response = superadmin_client.post(get_url(), data={"name": "New Org"}, content_type="application/json")
     assert response.status_code == 201
-    assert response.json()["status"] == "published"
+    assert response.json()["status"] == "active"
 
 
-def test_create_and_publish_draft_organization(superadmin_client):
-    payload = {"name": "Draft Org", "status": "draft"}
+def test_create_and_activate_inactive_organization(superadmin_client):
+    payload = {"name": "Inactive Org", "status": "inactive"}
     response = superadmin_client.post(get_url(), data=payload, content_type="application/json")
     assert response.status_code == 201
-    assert response.json()["status"] == "draft"
+    assert response.json()["status"] == "inactive"
 
     organization = Organization.objects.get(id=response.json()["id"])
-    assert organization.status == Organization.Status.DRAFT
+    assert organization.status == Organization.Status.INACTIVE
 
     response = superadmin_client.post(
-        update_url(organization.id), data={"status": "published"}, content_type="application/json"
+        update_url(organization.id), data={"status": "active"}, content_type="application/json"
     )
     assert response.status_code == 200
-    assert response.json()["status"] == "published"
+    assert response.json()["status"] == "active"
     organization.refresh_from_db()
-    assert organization.status == Organization.Status.PUBLISHED
+    assert organization.status == Organization.Status.ACTIVE
 
 
-def test_update_without_status_keeps_draft(superadmin_client, second_organization):
-    Organization.objects.filter(id=second_organization.id).update(status=Organization.Status.DRAFT)
+def test_update_without_status_keeps_inactive(superadmin_client, second_organization):
+    Organization.objects.filter(id=second_organization.id).update(status=Organization.Status.INACTIVE)
     response = superadmin_client.post(
         update_url(second_organization.id), data={"name": "Renamed"}, content_type="application/json"
     )
-    assert response.json()["status"] == "draft"
+    assert response.json()["status"] == "inactive"
 
 
 def test_invalid_status_is_rejected(superadmin_client, second_organization):
@@ -497,15 +497,32 @@ def test_invalid_status_is_rejected(superadmin_client, second_organization):
 @pytest.mark.parametrize(
     "params, names",
     [
-        ({"status": "draft"}, ["Second Org"]),
-        ({"status": "published"}, ["First Org"]),
-        ({"status": "draft", "search": "first", "page": 1}, []),
+        ({"status": "inactive"}, ["Second Org"]),
+        ({"status": "active"}, ["First Org"]),
+        ({"status": "inactive", "search": "first", "page": 1}, []),
         ({}, ["First Org", "Second Org"]),
         ({"status": "unknown"}, ["First Org", "Second Org"]),
     ],
 )
 def test_filter_by_status(superadmin_client, second_organization, params, names):
     Organization.objects.exclude(id=second_organization.id).update(name="First Org")
-    Organization.objects.filter(id=second_organization.id).update(status=Organization.Status.DRAFT)
+    Organization.objects.filter(id=second_organization.id).update(status=Organization.Status.INACTIVE)
     response = superadmin_client.get(get_url(), params)
     assert [org["name"] for org in response.json()["organizations"]] == names
+
+
+def test_only_platform_admins_can_change_the_status(org_admin_client, platform_admin_client):
+    def update(client, status):
+        return client.post(
+            update_url(1), data={"name": "Renamed", "status": status}, content_type="application/json"
+        ).status_code
+
+    assert update(org_admin_client, "active") == 200
+    assert update(org_admin_client, "inactive") == 403
+    assert Organization.objects.get(id=1).status == Organization.Status.ACTIVE
+
+    assert update(platform_admin_client, "inactive") == 200
+    assert update(org_admin_client, "active") == 403
+    assert Organization.objects.get(id=1).status == Organization.Status.INACTIVE
+
+    assert update(platform_admin_client, "active") == 200

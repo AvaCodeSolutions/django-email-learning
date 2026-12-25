@@ -459,6 +459,19 @@ Where the **Help and guides** link in the platform sidebar leads. Defaults to th
         'HELP_URL': 'https://yourdomain.com/help/',
     }
 
+**INACTIVE_ORGANIZATION_URL**
+
+Where the notice shown to members of an :doc:`inactive organization <platform/organizations>` links to, such as the page where they can renew their subscription. Without it, the notice has no link.
+
+.. code-block:: python
+
+    DJANGO_EMAIL_LEARNING = {
+        'SITE_BASE_URL': 'https://yourdomain.com',
+        'ENCRYPTION_SECRET_KEY': 'your-very-long-random-string',
+        'JWT_SECRET_KEY': 'another-very-long-random-string',
+        'INACTIVE_ORGANIZATION_URL': 'https://yourdomain.com/subscription/',
+    }
+
 **LOGO**
 
 Optional configuration for branding assets in the platform header.

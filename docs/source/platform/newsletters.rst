@@ -108,4 +108,6 @@ If *every* delivery permanently fails — which typically indicates an email con
 
 If ``SENDOUT_ALLOWED_RESOLVER`` denies a sendout, it's moved to **Blocked** (``blocked_reason="denied_by_resolver"``) and a ``sendout_blocked_by_resolver`` metric and ``WARNING`` log entry are emitted.
 
+If a sendout falls due while the organization is :doc:`inactive <organizations>`, it stays **Scheduled** and is sent once the organization is active again.
+
 If a sendout falls due while the newsletter has no confirmed subscribers, there is nobody to send it to, so it's moved to **Skipped** (``skipped_reason="no_confirmed_subscribers"``) and a ``sendout_skipped`` metric is emitted with the reason. Subscribers who confirm later don't receive it. A skipped sendout can't be edited or deleted, and the platform UI shows the reason as a tooltip next to its status. A sendout that already has deliveries is never skipped, even if its subscribers have since unsubscribed, so a sendout partway through sending still finishes.

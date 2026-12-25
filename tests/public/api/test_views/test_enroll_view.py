@@ -104,10 +104,10 @@ def test_enroll_view_says_how_the_enrollment_is_confirmed(anonymous_client, cour
     assert response.json() == {"status": "enrolled", "confirmation": "gate"}
 
 
-def test_enroll_view_rejects_draft_organization(anonymous_client, course):
+def test_enroll_view_rejects_inactive_organization(anonymous_client, course):
     course.enabled = True
     course.save()
-    Organization.objects.filter(id=course.organization_id).update(status=Organization.Status.DRAFT)
+    Organization.objects.filter(id=course.organization_id).update(status=Organization.Status.INACTIVE)
 
     payload = {"organization_id": course.organization_id, "email": "test@example.com", "course_slug": course.slug}
     response = anonymous_client.post(URL, data=payload, content_type="application/json")

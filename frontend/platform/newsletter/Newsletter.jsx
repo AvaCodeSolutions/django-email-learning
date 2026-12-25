@@ -67,7 +67,7 @@ function defaultScheduledAt() {
     return toLocalDatetimeValue(d.toISOString());
 }
 
-function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organizationId, localeMessages, apiBaseUrl, direction }) {
+function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organizationId, localeMessages, apiBaseUrl, direction, readOnly }) {
     const isEdit = Boolean(sendout);
     const [subject, setSubject] = useState('');
     const [body, setBody] = useState('');
@@ -303,7 +303,7 @@ function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organi
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={handleClose} variant="outlined">{localeMessages['cancel']}</Button>
-                    <Button onClick={handleSave} variant="contained" disabled={saving || loading}>{localeMessages['save']}</Button>
+                    <Button onClick={handleSave} variant="contained" disabled={saving || loading || readOnly}>{localeMessages['save']}</Button>
                 </DialogActions>
             </Dialog>
 
@@ -322,9 +322,10 @@ function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organi
 }
 
 function Newsletter() {
-    const { newsletterId, newsletterTitle, organizationId, localeMessages, direction, isOrganizationAdmin, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, embeddableEnrollmentEnabled, activeOrganizationBrandColor } = useAppContext();
+    const { newsletterId, newsletterTitle, organizationId, localeMessages, direction, isOrganizationAdmin, organizationLocked, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, embeddableEnrollmentEnabled, activeOrganizationBrandColor } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
+    const canEdit = isOrganizationAdmin && !organizationLocked;
     const defaultButtonBgColor = activeOrganizationBrandColor || '#4A5EC0';
     const [sendouts, setSendouts] = useState([]);
     const [activeTab, setActiveTab] = useState('scheduled');
@@ -517,7 +518,7 @@ function Newsletter() {
                             <Button variant="outlined" href={`${platformBaseUrl}/organizations/${organizationId}/newsletters/${newsletterId}/subscribers/`}>
                                 {localeMessages['newsletter_subscribers']}
                             </Button>
-                            {isOrganizationAdmin && (
+                            {canEdit && (
                                 <Button variant="contained" color="secondary" onClick={openCreate}>
                                     {localeMessages['create_sendout']}
                                 </Button>
@@ -534,7 +535,7 @@ function Newsletter() {
                                             <TableCell>{localeMessages['subject']}</TableCell>
                                             <TableCell>{localeMessages['scheduled_at']}</TableCell>
                                             <TableCell>{localeMessages['status']}</TableCell>
-                                            {isOrganizationAdmin && <TableCell />}
+                                            {canEdit && <TableCell />}
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
@@ -561,7 +562,7 @@ function Newsletter() {
                                                         )}
                                                     </Box>
                                                 </TableCell>
-                                                {isOrganizationAdmin && (
+                                                {canEdit && (
                                                     <TableCell align="right">
                                                         {s.status !== 'sent' && s.status !== 'skipped' && (
                                                             <IconButton
@@ -596,6 +597,7 @@ function Newsletter() {
                 localeMessages={localeMessages}
                 apiBaseUrl={apiBaseUrl}
                 direction={direction}
+                readOnly={organizationLocked}
             />
 
             <Dialog open={deleteConfirmOpen} onClose={cancelDelete} maxWidth="xs" fullWidth>

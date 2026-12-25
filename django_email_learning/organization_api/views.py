@@ -178,7 +178,7 @@ class EnrollmentsView(RateLimitedApiView):
                 401: ResponseSpec("The API key is missing, malformed, unknown, revoked or expired.", ErrorResponse),
                 403: ResponseSpec(
                     "The key lacks the required scope or is not an organization key; "
-                    "or the email is blocked, or the organization is at its learner cap.",
+                    "or the organization is inactive or at its learner cap, or the email is blocked.",
                     ErrorWithReferenceResponse,
                 ),
                 404: ResponseSpec("No enabled course with that slug in this organization.", ErrorResponse),
@@ -198,6 +198,9 @@ class EnrollmentsView(RateLimitedApiView):
         rate_limited = self.check_rate_limit(request)
         if rate_limited:
             return rate_limited
+
+        if not request.organization.is_active:
+            return JsonResponse({"error": "This organization is inactive and takes no new enrollments"}, status=403)
 
         try:
             payload = serializers.EnrollmentCreateRequest.model_validate(json.loads(request.body or "{}"))

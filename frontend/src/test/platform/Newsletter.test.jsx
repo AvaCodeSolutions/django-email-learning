@@ -55,6 +55,20 @@ const baseAppContext = {
 };
 
 describe('Newsletter', () => {
+  it('offers no changes while the organization is locked', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        sendouts: [{ id: 1, subject: 'July news', status: 'scheduled', scheduled_at: '2026-07-01T00:00:00Z' }],
+      }),
+    });
+    renderWithProviders(<Newsletter />, { appContext: { ...baseAppContext, organizationLocked: true } });
+
+    expect(await screen.findByText('July news')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create Sendout' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete sendout' })).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     global.fetch.mockImplementation((url) => {
       if (url.includes('/sendouts')) {

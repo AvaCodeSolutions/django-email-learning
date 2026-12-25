@@ -1,14 +1,14 @@
 import BottomDrawer from "./BottomDrawer";
 import MenuBar from "./MenuBar";
 import { useState, useEffect } from "react";
-import { Box, Dialog, GlobalStyles, Grid, Breadcrumbs, Typography, Link } from "@mui/material";
+import { Alert, Box, Dialog, GlobalStyles, Grid, Breadcrumbs, Typography, Link } from "@mui/material";
 import { getCookie } from "../utils.js";
 import { useAppContext } from "../render.jsx";
-import { sanitizeEndpointUrl } from '../sanitizeUrl.js';
+import { sanitizeEndpointUrl, sanitizeUrl } from '../sanitizeUrl.js';
 
 
 function Base({breadCrumbList, children, bottomDrawerParams, organizationIdRefreshCallback, showOrganizationSwitcher=true}) {
-  const { direction, apiBaseUrl: rawApiBaseUrl } = useAppContext();
+  const { direction, apiBaseUrl: rawApiBaseUrl, localeMessages, organizationLocked, inactiveOrganizationUrl } = useAppContext();
   const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
   const [activeOrganizationId, setActiveOrganizationId] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -154,6 +154,17 @@ function Base({breadCrumbList, children, bottomDrawerParams, organizationIdRefre
        ))}
       </Breadcrumbs>
       </Grid>
+      {organizationLocked && (
+        <Grid size={{xs: 12}}>
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            {localeMessages['organization_inactive_message']}
+            {inactiveOrganizationUrl && <>
+              {' '}
+              <Link href={sanitizeUrl(inactiveOrganizationUrl)} color="inherit">{localeMessages['organization_inactive_link']}</Link>
+            </>}
+          </Alert>
+        </Grid>
+      )}
     </Grid>
     <Grid container spacing={0}>
       {children}

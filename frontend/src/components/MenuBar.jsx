@@ -29,6 +29,8 @@ import { useAppContext } from '../render.jsx';
 
 
 function OrganizationsSelect({organizations, activeOrganizationId, changeOrganizationCallback}) {
+    const isSelected = (org) => String(org.id) === String(activeOrganizationId);
+    const isInactive = (org) => org.status === 'inactive';
     return (
         <Box sx={{ px: 2, pb: 1 }}>
             <Typography variant="caption" sx={(theme) => ({ color: theme.palette.mode === 'dark' ? theme.palette.text.secondary : theme.palette.text.disabled, textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '0.65rem', display: 'block', mb: 0.75 })}>
@@ -46,8 +48,10 @@ function OrganizationsSelect({organizations, activeOrganizationId, changeOrganiz
                     '& .MuiSvgIcon-root': { top: 'calc(50% - 12px)' },
                 }}
             >
-                {organizations.map((org) => (
-                    <MenuItem key={org.id} value={String(org.id)}>
+                {/* Inactive organizations can't be picked. The selected one stays as a hidden
+                    option, so the closed dropdown still names the organization being shown. */}
+                {organizations.filter((org) => !isInactive(org) || isSelected(org)).map((org) => (
+                    <MenuItem key={org.id} value={String(org.id)} sx={isInactive(org) ? { display: 'none' } : undefined}>
                         {org.name}
                     </MenuItem>
                 ))}

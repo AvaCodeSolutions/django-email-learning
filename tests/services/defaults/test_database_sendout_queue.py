@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.utils import timezone
 
-from django_email_learning.models import Newsletter, NewsletterSubscriber, Sendout, SendoutDelivery
+from django_email_learning.models import Newsletter, NewsletterSubscriber, Organization, Sendout, SendoutDelivery
 from django_email_learning.services.defaults.database_sendout_queue import DatabaseSendoutQueue
 
 RESOLVER_CALLS: list[int] = []
@@ -193,3 +193,15 @@ def test_skipped_sendout_is_not_polled_again(db, sendout, subscriber):
 
     assert DatabaseSendoutQueue().next_task() is None
     assert SendoutDelivery.objects.filter(sendout=sendout).count() == 0
+
+
+def test_sendout_of_an_inactive_organization_waits_until_it_is_active(db, sendout, subscriber):
+    Organization.objects.filter(id=1).update(status=Organization.Status.INACTIVE)
+    assert DatabaseSendoutQueue().next_task() is None
+    sendout.refresh_from_db()
+    assert sendout.status == Sendout.Status.SCHEDULED
+    assert not SendoutDelivery.objects.exists()
+
+    Organization.objects.filter(id=1).update(status=Organization.Status.ACTIVE)
+    task = DatabaseSendoutQueue().next_task()
+    assert task is not None and task.sendout_id == sendout.id

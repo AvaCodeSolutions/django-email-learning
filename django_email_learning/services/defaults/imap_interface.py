@@ -7,7 +7,6 @@ from django_email_learning.models import (
     EnrollmentConfirmation,
     EnrollmentStatus,
     ImapConnection,
-    Organization,
 )
 from django_email_learning.ports.imap_interface_protocol import ImapInterfaceProtocol
 from django_email_learning.services.command_models.enroll_command import EnrollCommand
@@ -44,8 +43,8 @@ class ImapInterface(ImapInterfaceProtocol):
     def _enroll(self, email: str, argument: str, imap_connection: ImapConnection) -> None:
         logger.info(f"Enrolling {email} with argument '{argument}'")
 
-        if imap_connection.organization.status != Organization.Status.PUBLISHED:
-            logger.warning(f"Enrollment by email ignored: organization {imap_connection.organization.id} is a draft")
+        if not imap_connection.organization.is_active:
+            logger.warning(f"Enrollment by email ignored: organization {imap_connection.organization.id} is inactive")
             return
 
         try:

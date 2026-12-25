@@ -28,7 +28,7 @@ const PLATFORM_OPTIONS = [
 ];
 
 function OrganizationForm({ successCallback, failureCallback, cancelCallback, createMode, initialName, initialDescription, initialLogoUrl, initialLogoPath, initialSocialLinks, initialIsPublic, initialStatus, initialBrandColor, organizationId, readOnly = false }) {
-    const { localeMessages, apiBaseUrl: rawApiBaseUrl, direction, defaultOrgSetting, defaultOrgSettings } = useAppContext();
+    const { localeMessages, apiBaseUrl: rawApiBaseUrl, direction, canChangeOrganizationStatus, defaultOrgSetting, defaultOrgSettings } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const defaultVisibility = defaultOrgSetting?.isPublic ?? defaultOrgSettings?.isPublic ?? true;
     const [name, setName] = useState(initialName || "");
@@ -40,7 +40,7 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
     const [descriptionHelperText, setDescriptionHelperText] = useState("");
     const [logoServerPath, setLogoServerPath] = useState(initialLogoPath || null);
     const [isPublic, setIsPublic] = useState(initialIsPublic ?? defaultVisibility);
-    const [status, setStatus] = useState(initialStatus || 'published');
+    const [status, setStatus] = useState(initialStatus || 'active');
     const [brandColor, setBrandColor] = useState(initialBrandColor || DEFAULT_BRAND_COLOR);
     const [errorMessage, setErrorMessage] = useState();
 
@@ -160,7 +160,7 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
             description: description.trim(),
             social_links: buildSocialLinksPayload(),
             is_public: isPublic,
-            status,
+            ...(canChangeOrganizationStatus && { status }),
             brand_color: brandColor,
         };
 
@@ -297,11 +297,11 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
                     size="small"
-                    disabled={readOnly}
+                    disabled={readOnly || !canChangeOrganizationStatus}
                     sx={{ minWidth: 160 }}
                 >
-                    <MenuItem value="draft">{localeMessages["organization_status_draft"]}</MenuItem>
-                    <MenuItem value="published">{localeMessages["organization_status_published"]}</MenuItem>
+                    <MenuItem value="active">{localeMessages["organization_status_active"]}</MenuItem>
+                    <MenuItem value="inactive">{localeMessages["organization_status_inactive"]}</MenuItem>
                 </TextField>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                     {localeMessages["organization_status_helper_text"]}

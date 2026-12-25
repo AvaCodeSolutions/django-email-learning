@@ -12,8 +12,8 @@ const localeMessages = {
   organization_is_public: 'Public organization',
   organization_is_public_helper_text: 'When enabled, this organization is publicly visible.',
   organization_status: 'Status',
-  organization_status_draft: 'Draft',
-  organization_status_published: 'Published',
+  organization_status_inactive: 'Inactive',
+  organization_status_active: 'Active',
   cancel: 'Cancel',
   create: 'Create',
   update: 'Update',
@@ -117,14 +117,14 @@ describe('OrganizationForm', () => {
   });
 
   it.each([
-    { mode: 'create', props: { createMode: true }, button: 'Create', shown: 'Published', picked: 'Draft', sent: 'draft' },
-    { mode: 'update', props: { createMode: false, organizationId: '1', initialStatus: 'draft' }, button: 'Update', shown: 'Draft', picked: 'Published', sent: 'published' },
+    { mode: 'create', props: { createMode: true }, button: 'Create', shown: 'Active', picked: 'Inactive', sent: 'inactive' },
+    { mode: 'update', props: { createMode: false, organizationId: '1', initialStatus: 'inactive' }, button: 'Update', shown: 'Inactive', picked: 'Active', sent: 'active' },
   ])('sends the chosen status on $mode', async ({ props, button, shown, picked, sent }) => {
     const user = userEvent.setup();
     global.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
     renderWithProviders(
       <OrganizationForm {...createProps} {...props} initialName="Acme" initialDescription="About Acme" />,
-      { appContext: { localeMessages } }
+      { appContext: { localeMessages, canChangeOrganizationStatus: true } }
     );
     const status = screen.getByRole('combobox', { name: /Status/ });
     expect(status).toHaveTextContent(shown);
@@ -134,6 +134,20 @@ describe('OrganizationForm', () => {
 
     await waitFor(() => expect(createProps.successCallback).toHaveBeenCalled());
     expect(JSON.parse(global.fetch.mock.calls.at(-1)[1].body).status).toBe(sent);
+  });
+
+  it('shows the status read-only and leaves it out of the update for others', async () => {
+    const user = userEvent.setup();
+    global.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
+    renderWithProviders(
+      <OrganizationForm {...createProps} createMode={false} organizationId="1" initialStatus="active" initialName="Acme" initialDescription="About Acme" />,
+      { appContext: { localeMessages } }
+    );
+    expect(screen.getByRole('combobox', { name: /Status/ })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'Update' }));
+
+    await waitFor(() => expect(createProps.successCallback).toHaveBeenCalled());
+    expect(JSON.parse(global.fetch.mock.calls.at(-1)[1].body)).not.toHaveProperty('status');
   });
 
   it('shows URL validation error for invalid social link URL', async () => {

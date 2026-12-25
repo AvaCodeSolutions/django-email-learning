@@ -25,7 +25,7 @@ import AddIcon from '@mui/icons-material/Add';
 import PublicIcon from '@mui/icons-material/Public';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
-import EditNoteIcon from '@mui/icons-material/EditNote';
+import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutlined';
 import LockIcon from '@mui/icons-material/Lock';
 import SearchIcon from '@mui/icons-material/Search';
 import { useState, useEffect, useRef } from "react";
@@ -40,7 +40,7 @@ const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
 function Organizations() {
-  const { localeMessages, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, isPlatformAdmin, isOrganizationAdmin } = useAppContext();
+  const { localeMessages, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, isPlatformAdmin, isOrganizationAdmin, canChangeOrganizationStatus } = useAppContext();
   const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
   const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
   const canEditOrganization = isPlatformAdmin || isOrganizationAdmin;
@@ -170,8 +170,8 @@ function Organizations() {
             sx={{ height: 40, minWidth: 150, fontSize: '0.875rem', backgroundColor: 'background.paper' }}
           >
             <MenuItem value="">{localeMessages["all_statuses"]}</MenuItem>
-            <MenuItem value="published">{localeMessages["organization_status_published"]}</MenuItem>
-            <MenuItem value="draft">{localeMessages["organization_status_draft"]}</MenuItem>
+            <MenuItem value="active">{localeMessages["organization_status_active"]}</MenuItem>
+            <MenuItem value="inactive">{localeMessages["organization_status_inactive"]}</MenuItem>
           </Select>
           {isPlatformAdmin && <Button variant="contained" startIcon={<AddIcon sx={{ marginLeft: direction == 'rtl' ? 1 : 0 }} />} sx={{ height: 40, marginInlineStart: 'auto' }} onClick={() => {
             setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><OrganizationForm
@@ -203,12 +203,12 @@ function Organizations() {
                 <TableRow key={org.id}>
                   <TableCell dir={htmlTag.dir} sx={{ textAlign: htmlTag.dir === 'rtl' ? 'right' : 'left' }}>
                     <Link color='secondary.dark' href={`${platformBaseUrl}/organizations/${org.id}/`}>{org.name}</Link>
-                    { org.status === 'draft' && <Chip icon={<EditNoteIcon fontSize="small" />} label={localeMessages["organization_status_draft"]} color="warning" variant="outlined" size="small" sx={{ ml: 1 }} /> }
+                    { org.status === 'inactive' && <Chip icon={<PauseCircleOutlineIcon fontSize="small" />} label={localeMessages["organization_status_inactive"]} color="warning" variant="outlined" size="small" sx={{ ml: 1 }} /> }
                     { !org.is_public && <Chip icon={<LockIcon fontSize="small" />} label={localeMessages["private"]} size="small" sx={{ ml: 1 }} /> }
                   </TableCell>
                   <TableCell>
-                    { org.is_public && org.status !== 'draft' ? <IconButton onClick={() => goToUrl(org.public_url)}><PublicIcon fontSize="small"/></IconButton> : <IconButton disabled><PublicIcon fontSize="small" sx={{ color: 'grey.300' }}/></IconButton> }
-                    { canEditOrganization && <IconButton onClick={() => {
+                    { org.is_public && org.status !== 'inactive' ? <IconButton onClick={() => goToUrl(org.public_url)}><PublicIcon fontSize="small"/></IconButton> : <IconButton disabled><PublicIcon fontSize="small" sx={{ color: 'grey.300' }}/></IconButton> }
+                    { canEditOrganization && (org.status !== 'inactive' || canChangeOrganizationStatus) && <IconButton onClick={() => {
                       setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><OrganizationForm
                         successCallback={handleSuccessFormSubmission}
                         failureCallback={handleFailedFormSubmission}
