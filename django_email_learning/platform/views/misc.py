@@ -140,7 +140,12 @@ class Analytics(BasePlatformView):
             "completion_funnel_tooltip": _(
                 "Shows how many learners received each piece of content. The bar length is relative to the"
                 " content with the most deliveries, so you can quickly see where learners drop off."
+                " A course that branches has a separate funnel for each route learners took."
             ),
+            "main_path": _("Main path"),
+            "funnel_before_branch": _("All learners, up to the first branch"),
+            "funnel_learners": _("Learners"),
+            "funnel_other_routes": _("Other routes"),
             "average_progress": _("Average Progress"),
             "time_to_complete": _("Time to Complete"),
             "email_delivery_over_time": _("Email Delivery Over Time"),

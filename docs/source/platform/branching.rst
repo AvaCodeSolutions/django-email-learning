@@ -334,6 +334,23 @@ The course's **Analytics** tab includes a **Tracks** table with a row for each t
 Content on a track nested inside counts as the same track, since a learner who branches again is still
 on it. The table is not shown for a course without tracks.
 
+Completion Funnel
+~~~~~~~~~~~~~~~~~
+
+On the organization's **Analytics** page, the **Completion Funnel** of a course that branches is split
+up, so content a route skips does not look like learners leaving:
+
+**All learners, up to the first branch**
+  Everyone in the course, counted on the main path up to and including the first content with routing
+  rules. Learners who stop before they are routed show up here.
+
+**One funnel per route**
+  A route is the set of tracks a learner was sent content on, such as *Main path → Remedial*. It lists
+  only the content on that route, in the order learners receive it. Only routes that learners took are
+  shown: the five most common ones, with the number of learners on any others below them.
+
+A learner who branches again moves to the longer route, so the numbers of a route can go down.
+
 API Reference
 -------------
 
@@ -385,3 +402,5 @@ of messages, and moving or reordering content answers ``409``.
 **Track analytics**
   - ``GET /api/analytics/organizations/<organization_id>/track-breakdown/?course_id=<course_id>``
     returns the numbers behind the **Tracks** table.
+  - ``GET /api/analytics/organizations/<organization_id>/completion-funnel/`` returns the funnel of
+    each route under ``branching_courses``. It takes an optional ``course_id``, which can be repeated.

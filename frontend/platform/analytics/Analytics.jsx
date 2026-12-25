@@ -10,6 +10,7 @@ import Base from '../../src/components/Base.jsx'
 import render, { useAppContext } from '../../src/render.jsx';
 import apiClient from '../../src/apiClient.js'
 import { sanitizeEndpointUrl } from '../../src/sanitizeUrl.js'
+import CompletionFunnel from './components/CompletionFunnel.jsx'
 import { BarChart, LineChart, PieChart } from '@mui/x-charts'
 import { useTheme } from '@mui/material/styles'
 
@@ -122,70 +123,6 @@ function StatusBreakdownChart({ data, localeMessages, noDataMessage }) {
                 },
             }}
         />
-    )
-}
-
-function FunnelGroup({ items, color }) {
-    const max = Math.max(...items.map(r => r.learners_reached), 1)
-    return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            {items.map(row => (
-                <Box key={row.course_content_id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Typography
-                        variant="body2"
-                        noWrap
-                        sx={{ width: { xs: 180, md: 300 }, flexShrink: 0, fontSize: '0.8rem', lineHeight: 1.3 }}
-                        title={row.title}
-                    >
-                        {row.title}
-                    </Typography>
-                    <Box sx={{ flex: 1, bgcolor: 'action.hover', borderRadius: 1, overflow: 'hidden', height: 18 }}>
-                        <Box sx={{
-                            height: '100%',
-                            width: `${(row.learners_reached / max) * 100}%`,
-                            bgcolor: color,
-                            borderRadius: 1,
-                            minWidth: row.learners_reached > 0 ? 4 : 0,
-                        }} />
-                    </Box>
-                    <Typography variant="body2" sx={{ minWidth: 32, textAlign: 'right', fontSize: '0.8rem', fontWeight: 600, color: 'text.secondary' }}>
-                        {row.learners_reached}
-                    </Typography>
-                </Box>
-            ))}
-        </Box>
-    )
-}
-
-function FunnelChart({ data, learnersReachedLabel, noDataMessage, color }) {
-    if (!data?.length) return <NoData message={noDataMessage} />
-
-    // Group by course, preserving priority order within each group
-    const courseMap = {}
-    data.forEach(item => {
-        if (!courseMap[item.course_id]) courseMap[item.course_id] = { title: item.course_title, items: [] }
-        courseMap[item.course_id].items.push(item)
-    })
-    const groups = Object.values(courseMap).map(group => ({
-        ...group,
-        items: [...group.items].sort((a, b) => a.priority - b.priority),
-    }))
-
-    if (groups.length === 1) {
-        return <FunnelGroup items={groups[0].items} learnersReachedLabel={learnersReachedLabel} color={color} />
-    }
-
-    return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {groups.map(group => (
-                <Box key={group.title}>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, fontWeight: 600 }}>
-                        {group.title}
-                    </Typography>
-                    <FunnelGroup items={group.items} learnersReachedLabel={learnersReachedLabel} color={color} />
-                </Box>
-            ))}
-        </Box>
     )
 }
 
@@ -322,7 +259,7 @@ function Analytics() {
             const [eot, sb, f, ap, ttc, dot, ds, or_] = await runInBatches(requests, 2)
             setEnrollmentsOverTime(eot.data)
             setStatusBreakdown(sb.data)
-            setFunnel(f.data)
+            setFunnel(f)
             setAvgProgress(ap.data)
             setTimeToComplete(ttc.data)
             setDeliveryOverTime(dot.data)
@@ -357,7 +294,7 @@ function Analytics() {
         Boolean(deliveryStatus?.length)
 
     const hasCompletionSummaryData =
-        Boolean(funnel?.length) ||
+        Boolean(funnel?.data?.length) ||
         Boolean(statusBreakdown?.length)
 
     return (
@@ -480,7 +417,9 @@ function Analytics() {
                     <Grid size={{ xs: 12 }}>
                         <SectionBox>
                             <ChartCard title={localeMessages.completion_funnel} tooltip={localeMessages.completion_funnel_tooltip}>
-                                {loading ? <ChartLoading /> : <FunnelChart data={funnel} learnersReachedLabel={localeMessages.learners_reached} noDataMessage={noData} color={color} />}
+                                {loading ? <ChartLoading /> : funnel?.data?.length
+                                    ? <CompletionFunnel data={funnel.data} branchingCourses={funnel.branching_courses} localeMessages={localeMessages} color={color} />
+                                    : <NoData message={noData} />}
                             </ChartCard>
                         </SectionBox>
                     </Grid>

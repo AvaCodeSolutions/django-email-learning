@@ -84,21 +84,26 @@ def next_content(current: CourseContent, outcome: Optional[RoutingOutcome] = Non
 
 
 def remaining_after(graph: CourseGraph, content: CourseContent) -> int:
-    """How many published contents a learner standing on `content` has still to come.
+    """How many published contents a learner standing on `content` has still to come."""
+    return len(contents_after(graph, content))
+
+
+def contents_after(graph: CourseGraph, content: CourseContent) -> list[CourseContent]:
+    """The published contents a learner standing on `content` has still to come, in order.
 
     The projection assumes the learner does not branch again: it follows the track they
     are on and the merge points beyond it, and steps through a branch point the way an
     unrouted learner would. So the count changes when they *are* routed again, which is
     the point - their path really did get longer or shorter.
     """
-    remaining = 0
+    remaining: list[CourseContent] = []
     counted: set[int] = set()
     following = _walk_from(graph, content)
     # Content met a second time is only reachable from a malformed graph whose merge points
     # lead back to published content already counted.
     while following is not None and following.id not in counted:
         counted.add(following.id)
-        remaining += 1
+        remaining.append(following)
         following = _walk_from(graph, following)
     return remaining
 

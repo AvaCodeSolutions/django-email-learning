@@ -10,6 +10,7 @@ from django.views import View
 
 from django_email_learning.analytics import serializers
 from django_email_learning.analytics.downloads import csv_response
+from django_email_learning.analytics.routes import route_funnels
 from django_email_learning.decorators import is_an_organization_member
 from django_email_learning.models import (
     ContentDelivery,
@@ -157,7 +158,7 @@ class CompletionFunnelView(View):
         ).select_related("course")
         if course_ids:
             contents = contents.filter(course_id__in=course_ids)
-        contents = contents.order_by("course__title", "priority")
+        contents = contents.order_by("course__title", "course_id", F("track_id").asc(nulls_first=True), "priority")
 
         delivered_counts = (
             _content_delivery_qs(organization_id, course_ids)
@@ -179,7 +180,8 @@ class CompletionFunnelView(View):
                     learners_reached=delivered_map.get(c.id, 0),
                 )
                 for c in contents
-            ]
+            ],
+            branching_courses=route_funnels(organization_id, course_ids),
         )
         return _json(response)
 
