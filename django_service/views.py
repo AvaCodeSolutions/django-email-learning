@@ -1,9 +1,25 @@
+from django.db import DatabaseError
 from django.utils import timezone
 from django.views.generic import TemplateView
 
-from django_email_learning.models import Assignment, CourseContent, Lesson, Quiz, SocialLink
+from django_email_learning.models import Assignment, CourseContent, Lesson, Organization, Quiz, SocialLink
 from django_email_learning.platform.serializers import WebComponent
 from django_email_learning.platform.views import CourseView
+
+
+class HomeView(TemplateView):
+    template_name = "django_service/home.html"
+
+    def get_context_data(self, **kwargs) -> dict:  # type: ignore[no-untyped-def]
+        context = super().get_context_data(**kwargs)
+        try:
+            context["public_organization"] = (
+                Organization.objects.filter(is_public=True, status=Organization.Status.ACTIVE).order_by("id").first()
+            )
+        except DatabaseError:
+            # The page explains how to migrate, so it has to load before the tables exist.
+            context["public_organization"] = None
+        return context
 
 
 class CustomComponentCourseView(CourseView):
@@ -77,7 +93,7 @@ class EmailTemplatePreview(TemplateView):
             "imap_email_address": "test@test.com",
             "subject": "Welcome to the course!",
             "lesson": lesson,
-            "lesson_content": lesson.content,
+            "lesson_content": lesson.content if lesson else "",
             "quiz": quiz,
             "unsubscribe_link": "https://example.com/unsubscribe",
             "protocol": "https",
