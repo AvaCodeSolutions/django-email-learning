@@ -151,7 +151,7 @@ function Organization() {
             showOrganizationSwitcher={false}
         >
             <Grid size={12} sx={{ py: 2, px: { xs: 0, sm: 4 } }}>
-                {organization && organization.is_public && organization.public_url && (
+                {organization && organization.is_public && organization.status !== 'draft' && organization.public_url && (
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', mx: { xs: 2, sm: 0 }, mb: 1 }}>
                         <Box
                             sx={{
@@ -279,6 +279,7 @@ function Organization() {
                                         initialLogoPath={organization.logo_path}
                                         initialSocialLinks={organization.social_links}
                                         initialIsPublic={organization.is_public}
+                                        initialStatus={organization.status}
                                         initialBrandColor={organization.brand_color}
                                         successCallback={(data) => {
                                             setOrganization(data);

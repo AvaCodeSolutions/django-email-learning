@@ -42,7 +42,7 @@ class OrganizationsView(View):
     def get(self, request, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         """
         List the organizations the user can access, optionally narrowed to names
-        containing ``search``.
+        containing ``search`` and to one ``status`` (``draft`` or ``published``).
 
         Pagination is opt-in through ``page`` or ``page_size``: without either, every
         match is returned, because the organization switcher needs the complete list.
@@ -56,6 +56,10 @@ class OrganizationsView(View):
         search = request.GET.get("search", "").strip()
         if search:
             organizations = organizations.filter(name__icontains=search)
+
+        status = request.GET.get("status")
+        if status in Organization.Status.values:
+            organizations = organizations.filter(status=status)
 
         if "page" not in request.GET and "page_size" not in request.GET:
             return JsonResponse({"organizations": self._serialize(organizations, request)}, status=200)
@@ -225,6 +229,8 @@ class SingleOrganizationView(View):
                 organization.logo = None
             if serializer.is_public is not None:
                 organization.is_public = serializer.is_public
+            if serializer.status is not None:
+                organization.status = serializer.status
             if serializer.brand_color is not None:
                 organization.brand_color = serializer.brand_color
             organization.save()

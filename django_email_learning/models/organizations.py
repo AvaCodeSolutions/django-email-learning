@@ -95,6 +95,10 @@ def domain_wide_email_enabled() -> bool:
 
 
 class Organization(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+
     name = models.CharField(max_length=MAX_ORGANIZATION_NAME_LENGTH, validators=[validate_organization_name])
     logo = models.ImageField(upload_to="organization_logos/", null=True, blank=True)
     # A small square PNG rendered from the logo for the public pages' browser tab,
@@ -103,6 +107,9 @@ class Organization(models.Model):
     favicon = models.ImageField(upload_to="organization_logos/", null=True, blank=True, editable=False)
     description = models.TextField(null=True, blank=True, validators=[MaxLengthValidator(1000)])
     is_public = models.BooleanField(default=True)
+    # Whether the organization is ready to be seen. A draft has no public pages,
+    # whatever is_public says; is_public is the visibility it has once published.
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PUBLISHED)
     brand_color = models.CharField(max_length=7, default="#4A5EC0", validators=[hex_color_validator])
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
@@ -253,8 +260,12 @@ class Organization(models.Model):
         return reverse(public_url_name("organization"), kwargs={"organization_slug": self.slug})
 
     @property
+    def has_public_page(self) -> bool:
+        return self.is_public and self.status == self.Status.PUBLISHED
+
+    @property
     def public_url(self) -> str | None:
-        if not self.is_public:
+        if not self.has_public_page:
             return None
         return f"{settings.DJANGO_EMAIL_LEARNING['SITE_BASE_URL']}{self.get_public_path()}"
 

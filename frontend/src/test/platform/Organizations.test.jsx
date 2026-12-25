@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
 import Organizations from '../../../platform/organizations/Organizations';
@@ -18,6 +18,10 @@ const localeMessages = {
   name: 'Name',
   actions: 'Actions',
   private: 'Private',
+  all_statuses: 'All statuses',
+  organization_status: 'Status',
+  organization_status_draft: 'Draft',
+  organization_status_published: 'Published',
   confirm_deletion: 'Confirm Deletion',
   are_you_sure_delete_org: 'Are you sure you want to delete ORGANIZATION_NAME?',
   cancel: 'Cancel',
@@ -124,6 +128,39 @@ describe('Organizations', () => {
       expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', search: 'cme' })
     );
     expect(organizationRequests()).toHaveLength(requestsBeforeSearch + 1);
+  });
+
+  it('filters by status from the first page and keeps the filter while searching', async () => {
+    setupFetch([{ id: '1', name: 'Acme Corp', is_public: true, status: 'published' }], { totalPages: 3 });
+    const user = userEvent.setup();
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+
+    await user.click(screen.getByRole('combobox', { name: /Status|All statuses/ }));
+    await user.click(await screen.findByRole('option', { name: 'Draft' }));
+    await waitFor(() =>
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'draft' })
+    );
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search organizations...' }), 'cme');
+    await waitFor(() =>
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'draft', search: 'cme' })
+    );
+  });
+
+  it('marks only draft organizations and disables their public page button', async () => {
+    setupFetch([
+      { id: '1', name: 'Live Org', is_public: true, status: 'published' },
+      { id: '2', name: 'Draft Org', is_public: true, status: 'draft' },
+    ]);
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    const draftRow = (await screen.findByText('Draft Org')).closest('tr');
+    const liveRow = screen.getByText('Live Org').closest('tr');
+
+    expect(within(draftRow).getByText('Draft')).toBeInTheDocument();
+    expect(within(draftRow).getByRole('button')).toBeDisabled();
+    expect(within(liveRow).queryByText('Draft')).not.toBeInTheDocument();
+    expect(within(liveRow).getByRole('button')).toBeEnabled();
   });
 
   it('hides pagination when there is a single page', async () => {

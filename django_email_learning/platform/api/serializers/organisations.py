@@ -81,6 +81,7 @@ class OrganizationResponse(BaseModel):
     public_url: str
     social_links: list[SocialLinkResponse] = []
     is_public: bool
+    status: Organization.Status
     brand_color: str
     can_enroll_learner: bool
 
@@ -99,6 +100,7 @@ class OrganizationResponse(BaseModel):
                 "public_url": abs_url_builder(organization.get_public_path()),
                 "social_links": list(organization.social_links.all()),
                 "is_public": organization.is_public,
+                "status": organization.status,
                 "brand_color": organization.brand_color,
                 "can_enroll_learner": organization.can_enroll_learner(),
             }
@@ -111,6 +113,7 @@ class CreateOrganizationRequest(BaseModel):
     logo: Optional[str] = Field(None, examples=["/path/to/logo.png"])
     social_links: list[SocialLinkRequest] = Field(default_factory=list)
     is_public: bool = Field(default=True, examples=[True])
+    status: Organization.Status = Field(default=Organization.Status.PUBLISHED, examples=["published"])
     brand_color: str = Field(default="#4A5EC0", examples=["#4A5EC0"])
 
     @field_validator("name")
@@ -133,6 +136,7 @@ class CreateOrganizationRequest(BaseModel):
             name=self.name,
             description=self.description,
             is_public=self.is_public,
+            status=self.status,
             brand_color=self.brand_color,
         )
         organization.save()
@@ -165,6 +169,7 @@ class UpdateOrganizationRequest(BaseModel):
     logo: Optional[str] = Field(None, examples=["/path/to/logo.png"])
     remove_logo: Optional[bool] = Field(None, examples=[True])
     is_public: Optional[bool] = Field(None, examples=[True])
+    status: Optional[Organization.Status] = Field(None, examples=["published"])
     brand_color: Optional[str] = Field(None, examples=["#4A5EC0"])
 
     @field_validator("name")

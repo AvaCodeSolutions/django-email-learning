@@ -452,3 +452,60 @@ def test_update_organization_rejects_invalid_brand_color(superadmin_client):
         content_type="application/json",
     )
     assert response.status_code == 400
+
+
+def test_organizations_are_published_by_default(superadmin_client):
+    response = superadmin_client.post(get_url(), data={"name": "New Org"}, content_type="application/json")
+    assert response.status_code == 201
+    assert response.json()["status"] == "published"
+
+
+def test_create_and_publish_draft_organization(superadmin_client):
+    payload = {"name": "Draft Org", "status": "draft"}
+    response = superadmin_client.post(get_url(), data=payload, content_type="application/json")
+    assert response.status_code == 201
+    assert response.json()["status"] == "draft"
+
+    organization = Organization.objects.get(id=response.json()["id"])
+    assert organization.status == Organization.Status.DRAFT
+
+    response = superadmin_client.post(
+        update_url(organization.id), data={"status": "published"}, content_type="application/json"
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "published"
+    organization.refresh_from_db()
+    assert organization.status == Organization.Status.PUBLISHED
+
+
+def test_update_without_status_keeps_draft(superadmin_client, second_organization):
+    Organization.objects.filter(id=second_organization.id).update(status=Organization.Status.DRAFT)
+    response = superadmin_client.post(
+        update_url(second_organization.id), data={"name": "Renamed"}, content_type="application/json"
+    )
+    assert response.json()["status"] == "draft"
+
+
+def test_invalid_status_is_rejected(superadmin_client, second_organization):
+    for url in (get_url(), update_url(second_organization.id)):
+        response = superadmin_client.post(
+            url, data={"name": "Org", "status": "archived"}, content_type="application/json"
+        )
+        assert response.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "params, names",
+    [
+        ({"status": "draft"}, ["Second Org"]),
+        ({"status": "published"}, ["First Org"]),
+        ({"status": "draft", "search": "first", "page": 1}, []),
+        ({}, ["First Org", "Second Org"]),
+        ({"status": "unknown"}, ["First Org", "Second Org"]),
+    ],
+)
+def test_filter_by_status(superadmin_client, second_organization, params, names):
+    Organization.objects.exclude(id=second_organization.id).update(name="First Org")
+    Organization.objects.filter(id=second_organization.id).update(status=Organization.Status.DRAFT)
+    response = superadmin_client.get(get_url(), params)
+    assert [org["name"] for org in response.json()["organizations"]] == names

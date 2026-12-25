@@ -25,6 +25,7 @@ class Organizations(BasePlatformView):
         return {
             "add_organization": _("Add an Organization"),
             "search_organizations": _("Search organizations..."),
+            "all_statuses": _("All statuses"),
             "no_organizations_found": _("No organizations found."),
             "actions": _("Actions"),
             "name": _("Name"),
@@ -43,6 +44,12 @@ class Organizations(BasePlatformView):
             "remove_image": _("Remove Logo"),
             "create": _("Create"),
             "update": _("Update"),
+            "organization_status": _("Status"),
+            "organization_status_draft": _("Draft"),
+            "organization_status_published": _("Published"),
+            "organization_status_helper_text": _(
+                "The public pages of a draft organization stay hidden, even if it is set to public below."
+            ),
             "organization_is_public": _("Public Organization"),
             "organization_is_public_helper_text": _(
                 "Public organizations are visible on your public pages. Turn this off to keep the organization private."
@@ -170,6 +177,12 @@ class SingleOrganization(BasePlatformView):
             "error_try_again": _("An error occurred. Please try again."),
             "create": _("Create"),
             "update": _("Update"),
+            "organization_status": _("Status"),
+            "organization_status_draft": _("Draft"),
+            "organization_status_published": _("Published"),
+            "organization_status_helper_text": _(
+                "The public pages of a draft organization stay hidden, even if it is set to public below."
+            ),
             "organization_is_public": _("Public Organization"),
             "organization_is_public_helper_text": _(
                 "Public organizations are visible on your public pages. Turn this off to keep the organization private."

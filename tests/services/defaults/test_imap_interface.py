@@ -2,7 +2,7 @@ import email
 from email.policy import default
 from unittest.mock import patch
 
-from django_email_learning.models import EnrollmentStatus
+from django_email_learning.models import Enrollment, EnrollmentStatus, Learner, Organization
 from django_email_learning.services.command_models.exceptions.blocked_email_error import (
     BlockedEmailError,
 )
@@ -39,6 +39,23 @@ def test_enroll_executes_enroll_command_for_existing_course(db, course):
         case_insensitive_course_slug=True,
     )
     enroll_command_cls.return_value.execute.assert_called_once()
+
+
+def test_enroll_by_email_is_ignored_for_draft_organization(db, course):
+    course.enabled = True
+    course.save()
+    organization = course.imap_connection.organization
+    message = _build_email_message(subject=f"enroll {course.slug}", from_email="student@example.com")
+
+    organization.status = Organization.Status.DRAFT
+    organization.save()
+    ImapInterface().handle_email_message(message, course.imap_connection)
+    assert not Learner.objects.filter(email="student@example.com").exists()
+
+    organization.status = Organization.Status.PUBLISHED
+    organization.save()
+    ImapInterface().handle_email_message(message, course.imap_connection)
+    assert Enrollment.objects.filter(learner__email="student@example.com", course=course).exists()
 
 
 def test_enroll_skips_when_course_does_not_exist(db, imap_connection, caplog):

@@ -231,14 +231,17 @@ describe('Organization', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('hides the public page link for a private organization', async () => {
-    const privateOrganization = { ...organization, is_public: false };
+  it.each([
+    ['private', { is_public: false }],
+    ['draft', { status: 'draft' }],
+  ])('hides the public page link for a %s organization', async (_, overrides) => {
+    const hiddenOrganization = { ...organization, ...overrides };
     global.fetch.mockImplementation((url) => {
       if (url.includes('/users/')) {
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ organization_users: [] }) });
       }
       if (url.endsWith('/organizations/1/')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve(privateOrganization) });
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(hiddenOrganization) });
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     });

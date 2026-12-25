@@ -181,7 +181,9 @@ class OrganizationView(TemplateView):
             lookup = {"slug": kwargs["organization_slug"]}
         else:
             lookup = {"id": kwargs.get("organization_id")}
-        organization = Organization.objects.filter(is_public=True, **lookup).first()
+        organization = Organization.objects.filter(
+            is_public=True, status=Organization.Status.PUBLISHED, **lookup
+        ).first()
         if organization is None:
             raise Http404(_("Organization does not exist"))
         self.organization = organization
@@ -198,6 +200,7 @@ class OrganizationView(TemplateView):
         organization_details = Organization.objects.filter(
             id=organization_id,
             is_public=True,
+            status=Organization.Status.PUBLISHED,
         ).prefetch_related(
             Prefetch(
                 "course_set",
@@ -351,6 +354,7 @@ class CourseView(TemplateView):
                     enabled=True,
                     is_public=True,
                     organization__is_public=True,
+                    organization__status=Organization.Status.PUBLISHED,
                     **organization_lookup,
                 )
             )

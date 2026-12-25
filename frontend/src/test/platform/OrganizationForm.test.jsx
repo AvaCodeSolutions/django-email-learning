@@ -11,6 +11,9 @@ const localeMessages = {
   description: 'Description',
   organization_is_public: 'Public organization',
   organization_is_public_helper_text: 'When enabled, this organization is publicly visible.',
+  organization_status: 'Status',
+  organization_status_draft: 'Draft',
+  organization_status_published: 'Published',
   cancel: 'Cancel',
   create: 'Create',
   update: 'Update',
@@ -111,6 +114,26 @@ describe('OrganizationForm', () => {
     });
 
     expect(screen.getByLabelText(/Name/)).toHaveAttribute('maxlength', '60');
+  });
+
+  it.each([
+    { mode: 'create', props: { createMode: true }, button: 'Create', shown: 'Published', picked: 'Draft', sent: 'draft' },
+    { mode: 'update', props: { createMode: false, organizationId: '1', initialStatus: 'draft' }, button: 'Update', shown: 'Draft', picked: 'Published', sent: 'published' },
+  ])('sends the chosen status on $mode', async ({ props, button, shown, picked, sent }) => {
+    const user = userEvent.setup();
+    global.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
+    renderWithProviders(
+      <OrganizationForm {...createProps} {...props} initialName="Acme" initialDescription="About Acme" />,
+      { appContext: { localeMessages } }
+    );
+    const status = screen.getByRole('combobox', { name: /Status/ });
+    expect(status).toHaveTextContent(shown);
+    await user.click(status);
+    await user.click(await screen.findByRole('option', { name: picked }));
+    await user.click(screen.getByRole('button', { name: button }));
+
+    await waitFor(() => expect(createProps.successCallback).toHaveBeenCalled());
+    expect(JSON.parse(global.fetch.mock.calls.at(-1)[1].body).status).toBe(sent);
   });
 
   it('shows URL validation error for invalid social link URL', async () => {

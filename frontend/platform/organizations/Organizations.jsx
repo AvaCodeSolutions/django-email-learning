@@ -10,8 +10,10 @@ import IconButton from "@mui/material/IconButton"
 import InputBase from "@mui/material/InputBase"
 import LinearProgress from "@mui/material/LinearProgress"
 import Link from "@mui/material/Link"
+import MenuItem from "@mui/material/MenuItem"
 import Pagination from "@mui/material/Pagination"
 import Paper from "@mui/material/Paper"
+import Select from "@mui/material/Select"
 import TableContainer from "@mui/material/TableContainer"
 import Table from "@mui/material/Table"
 import TableHead from "@mui/material/TableHead"
@@ -23,6 +25,7 @@ import AddIcon from '@mui/icons-material/Add';
 import PublicIcon from '@mui/icons-material/Public';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import EditNoteIcon from '@mui/icons-material/EditNote';
 import LockIcon from '@mui/icons-material/Lock';
 import SearchIcon from '@mui/icons-material/Search';
 import { useState, useEffect, useRef } from "react";
@@ -47,8 +50,8 @@ function Organizations() {
   const [tableUpdates, setTableUpdates] = useState([]);
 
   const [searchInput, setSearchInput] = useState('');
-  // Search and page change together, so a new search never requests the old page.
-  const [query, setQuery] = useState({ search: '', page: 1 });
+  // Filters and page change together, so a new filter never requests the old page.
+  const [query, setQuery] = useState({ search: '', status: '', page: 1 });
   const [totalPages, setTotalPages] = useState(1);
   const searchTimeoutRef = useRef(null);
 
@@ -57,6 +60,7 @@ function Organizations() {
     let isCurrent = true;
     const params = new URLSearchParams({ page: query.page, page_size: PAGE_SIZE });
     if (query.search) params.set('search', query.search);
+    if (query.status) params.set('status', query.status);
     apiClient.get(`${apiBaseUrl}/organizations/?${params.toString()}`)
     .then(data => {
       if (!isCurrent) return;
@@ -76,7 +80,7 @@ function Organizations() {
   const applySearch = (value) => {
     window.clearTimeout(searchTimeoutRef.current);
     const search = value.trim();
-    setQuery(prev => prev.search === search ? prev : { search, page: 1 });
+    setQuery(prev => prev.search === search ? prev : { ...prev, search, page: 1 });
   };
 
   const handleSearchChange = (event) => {
@@ -96,7 +100,7 @@ function Organizations() {
     setDialogOpen(false);
     setSearchInput('');
     // New organizations are listed last; the API resolves this to the last page.
-    setQuery({ search: '', page: Number.MAX_SAFE_INTEGER });
+    setQuery({ search: '', status: '', page: Number.MAX_SAFE_INTEGER });
   };
 
   const handleFailedFormSubmission = (error) => {
@@ -157,6 +161,18 @@ function Organizations() {
               onKeyDown={(event) => { if (event.key === 'Enter') applySearch(searchInput); }}
             />
           </Paper>
+          <Select
+            size="small"
+            displayEmpty
+            value={query.status}
+            onChange={(event) => setQuery(prev => ({ ...prev, status: event.target.value, page: 1 }))}
+            inputProps={{ 'aria-label': localeMessages["organization_status"] }}
+            sx={{ height: 40, minWidth: 150, fontSize: '0.875rem', backgroundColor: 'background.paper' }}
+          >
+            <MenuItem value="">{localeMessages["all_statuses"]}</MenuItem>
+            <MenuItem value="published">{localeMessages["organization_status_published"]}</MenuItem>
+            <MenuItem value="draft">{localeMessages["organization_status_draft"]}</MenuItem>
+          </Select>
           {isPlatformAdmin && <Button variant="contained" startIcon={<AddIcon sx={{ marginLeft: direction == 'rtl' ? 1 : 0 }} />} sx={{ height: 40, marginInlineStart: 'auto' }} onClick={() => {
             setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><OrganizationForm
               successCallback={handleOrganizationCreated}
@@ -187,10 +203,11 @@ function Organizations() {
                 <TableRow key={org.id}>
                   <TableCell dir={htmlTag.dir} sx={{ textAlign: htmlTag.dir === 'rtl' ? 'right' : 'left' }}>
                     <Link color='secondary.dark' href={`${platformBaseUrl}/organizations/${org.id}/`}>{org.name}</Link>
+                    { org.status === 'draft' && <Chip icon={<EditNoteIcon fontSize="small" />} label={localeMessages["organization_status_draft"]} color="warning" variant="outlined" size="small" sx={{ ml: 1 }} /> }
                     { !org.is_public && <Chip icon={<LockIcon fontSize="small" />} label={localeMessages["private"]} size="small" sx={{ ml: 1 }} /> }
                   </TableCell>
                   <TableCell>
-                    { org.is_public ? <IconButton onClick={() => goToUrl(org.public_url)}><PublicIcon fontSize="small"/></IconButton> : <IconButton disabled><PublicIcon fontSize="small" sx={{ color: 'grey.300' }}/></IconButton> }
+                    { org.is_public && org.status !== 'draft' ? <IconButton onClick={() => goToUrl(org.public_url)}><PublicIcon fontSize="small"/></IconButton> : <IconButton disabled><PublicIcon fontSize="small" sx={{ color: 'grey.300' }}/></IconButton> }
                     { canEditOrganization && <IconButton onClick={() => {
                       setDialogContent(<Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}><OrganizationForm
                         successCallback={handleSuccessFormSubmission}
@@ -203,6 +220,7 @@ function Organizations() {
                         initialLogoPath={org.logo_path}
                         initialSocialLinks={org.social_links}
                         initialIsPublic={org.is_public}
+                        initialStatus={org.status}
                         initialBrandColor={org.brand_color}
                         organizationId={org.id}
                       /></Suspense>);

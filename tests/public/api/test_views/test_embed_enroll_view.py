@@ -231,3 +231,19 @@ def test_embed_enroll_view_rate_limits_by_token_isolated_per_organization(
         content_type="application/json",
     )
     assert other_response.status_code == 200
+
+
+def test_embed_enroll_view_rejects_draft_organization(anonymous_client, course, embed_token, settings):
+    course.enabled = True
+    course.save()
+    Organization.objects.filter(id=course.organization_id).update(status=Organization.Status.DRAFT)
+    settings.DJANGO_EMAIL_LEARNING = {
+        **settings.DJANGO_EMAIL_LEARNING,
+        "EMBEDDABLE_ENROLLMENT_ENABLED": True,
+    }
+
+    payload = {"email": "test@example.com", "course_slug": course.slug}
+    response = anonymous_client.post(embed_enroll_url(embed_token), data=payload, content_type="application/json")
+
+    assert response.status_code == 404
+    assert not Enrollment.objects.filter(course=course).exists()

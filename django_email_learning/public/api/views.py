@@ -68,7 +68,12 @@ def _perform_enrollment(
     *, organization_id: int, email: str, course_slug: str, subscribe_to_newsletter: bool, max_subscribers: int
 ) -> JsonResponse:
     try:
-        course = Course.objects.get(slug=course_slug, organization_id=organization_id, is_public=True)
+        course = Course.objects.get(
+            slug=course_slug,
+            organization_id=organization_id,
+            is_public=True,
+            organization__status=Organization.Status.PUBLISHED,
+        )
     except Course.DoesNotExist:
         return JsonResponse({"error": "Course not found"}, status=404)
 

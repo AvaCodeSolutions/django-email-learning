@@ -27,7 +27,7 @@ const PLATFORM_OPTIONS = [
     { value: "substack", labelKey: "substack" },
 ];
 
-function OrganizationForm({ successCallback, failureCallback, cancelCallback, createMode, initialName, initialDescription, initialLogoUrl, initialLogoPath, initialSocialLinks, initialIsPublic, initialBrandColor, organizationId, readOnly = false }) {
+function OrganizationForm({ successCallback, failureCallback, cancelCallback, createMode, initialName, initialDescription, initialLogoUrl, initialLogoPath, initialSocialLinks, initialIsPublic, initialStatus, initialBrandColor, organizationId, readOnly = false }) {
     const { localeMessages, apiBaseUrl: rawApiBaseUrl, direction, defaultOrgSetting, defaultOrgSettings } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const defaultVisibility = defaultOrgSetting?.isPublic ?? defaultOrgSettings?.isPublic ?? true;
@@ -40,6 +40,7 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
     const [descriptionHelperText, setDescriptionHelperText] = useState("");
     const [logoServerPath, setLogoServerPath] = useState(initialLogoPath || null);
     const [isPublic, setIsPublic] = useState(initialIsPublic ?? defaultVisibility);
+    const [status, setStatus] = useState(initialStatus || 'published');
     const [brandColor, setBrandColor] = useState(initialBrandColor || DEFAULT_BRAND_COLOR);
     const [errorMessage, setErrorMessage] = useState();
 
@@ -159,6 +160,7 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
             description: description.trim(),
             social_links: buildSocialLinksPayload(),
             is_public: isPublic,
+            status,
             brand_color: brandColor,
         };
 
@@ -192,6 +194,7 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
                 logo: logoServerPath,
                 social_links: buildSocialLinksPayload(),
                 is_public: isPublic,
+                status,
                 brand_color: brandColor,
         })
         .then(data => {
@@ -286,6 +289,24 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
                 {localeMessages["add_social_link"]}
             </Button>
             <Divider sx={{ my: 2 }} />
+            <Box sx={{ mt: 1, mb: 2 }}>
+                <TextField
+                    id="organization-status"
+                    select
+                    label={localeMessages["organization_status"]}
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    size="small"
+                    disabled={readOnly}
+                    sx={{ minWidth: 160 }}
+                >
+                    <MenuItem value="draft">{localeMessages["organization_status_draft"]}</MenuItem>
+                    <MenuItem value="published">{localeMessages["organization_status_published"]}</MenuItem>
+                </TextField>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                    {localeMessages["organization_status_helper_text"]}
+                </Typography>
+            </Box>
             <Box sx={{ mt: 1 }}>
                 <FormControlLabel
                     control={<Switch checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} dir={direction} disabled={readOnly} />}

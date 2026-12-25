@@ -101,3 +101,22 @@ def test_organization_view_retuns_404_for_non_public_organization(db, anonymous_
     response = anonymous_client.get(url)
 
     assert response.status_code == 404
+
+
+def test_draft_organization_has_no_public_pages(db, anonymous_client, course):
+    course.enabled = True
+    course.save()
+    organization = course.organization
+    organization_urls = [
+        reverse("django_email_learning:public:organization_page", kwargs={"organization_slug": organization.slug}),
+        course.get_public_path(),
+    ]
+    assert [anonymous_client.get(url).status_code for url in organization_urls] == [200, 200]
+
+    organization.status = Organization.Status.DRAFT
+    organization.save()
+
+    assert organization.is_public is True
+    assert organization.public_url is None
+    assert course.public_url is None
+    assert [anonymous_client.get(url).status_code for url in organization_urls] == [404, 404]
