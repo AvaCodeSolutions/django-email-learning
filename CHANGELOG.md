@@ -6,6 +6,22 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.31.0] - 2026-12-25
+
+### Added
+
+- **Suspend an organization**: Make an organization inactive to suspend it without deleting anything, for example when its subscription has ended. Its members can still view and export everything, but the platform refuses every change with a 403 and shows a notice. This includes reviewing assignments, so a learner whose next lesson depends on a review waits until the organization is active again. Learners who are already enrolled still get their lessons and reminders, and can submit work and unsubscribe. Platform admins are not restricted. From your own code, such as a subscription webhook, set `organization.status` to `Organization.Status.INACTIVE` or `Organization.Status.ACTIVE` and save.
+- **`INACTIVE_ORGANIZATION_URL` setting**: Adds a link to that notice, for example to the page where a subscription can be renewed. Without it, the notice has no link.
+
+### Changed
+
+- **Draft and Published are now Inactive and Active**: This renames the organization statuses added in 7.30.0. Run `python manage.py migrate` when you upgrade; it converts existing organizations, so **drafts become inactive and their members can no longer edit them**. If you use organizations in draft to prepare them, make them active and turn off **Public Organization** instead. In the platform API, `status` is now `active` or `inactive`, `draft` and `published` are rejected when you create or update an organization, and `?status=` no longer recognizes them and returns every organization. In Python, `Organization.Status.DRAFT` and `Organization.Status.PUBLISHED` are now `INACTIVE` and `ACTIVE`.
+- **Only platform admins can change the status**: An organization's own admins see the status but can't edit it, and the platform API refuses the change with a 403.
+- **The organization API enrolls no one in an inactive organization**: Creating an enrollment returns a 403. Unlocking gates still works.
+- **Newsletters of an inactive organization are on hold**: They take no new subscribers, and scheduled sendouts wait. Those that fell due in the meantime are sent as soon as the organization is active again. If you use your own `SENDOUT_QUEUE`, add this check to it yourself.
+- **The organization dropdown lists only active organizations**: Open an inactive one from the organizations page.
+- **Google group enrollment checks the organization**: Enrolling a group now returns a 404 if the course does not belong to the organization in the URL.
+
 ## [7.30.1] - 2026-12-25
 
 ### Security
