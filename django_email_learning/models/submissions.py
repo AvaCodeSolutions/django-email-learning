@@ -1,9 +1,11 @@
+import re
 from datetime import datetime, timedelta
 from typing import Optional
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from django_email_learning.services import jwt_service
 from django_email_learning.services.utils import (
@@ -69,6 +71,10 @@ class QuizSubmission(models.Model):
         return f"{quiz_title} | {learner_email} | Score: {self.score} | Passed: {self.is_passed}"
 
 
+class InvalidSubmissionFileError(ValueError):
+    """The file cannot be submitted. The message is safe to show to the learner."""
+
+
 class AssignmentSubmission(models.Model):
     class SubmissionStatus(models.TextChoices):
         PENDING_REVIEW = "pending_review", "Pending Review"
@@ -107,17 +113,26 @@ class AssignmentSubmission(models.Model):
 
     @staticmethod
     def save_file(file_path: str, delivery: ContentDelivery) -> str:
-        if PRIVATE_FILE_STORAGE.exists(file_path):
-            if PRIVATE_FILE_STORAGE.size(file_path) > 10 * 1024 * 1024:
-                raise ValueError("File size exceeds the maximum allowed limit of 10 MB.")
-            file = PRIVATE_FILE_STORAGE.open(file_path)
-            org_id = delivery.enrollment.course.organization.id
-            final_path = f"organizations/{org_id}/assignments/{delivery.id}/{file_path.split('/')[-1]}"
-            PRIVATE_FILE_STORAGE.save(final_path, file)
-            PRIVATE_FILE_STORAGE.delete(file_path)
-            return final_path
-        else:
-            raise ValueError("File does not exist.")
+        """Moves a file the learner uploaded for this delivery to its permanent
+        place and returns the path it is stored at.
+
+        ``file_path`` comes from the learner, and private storage holds everyone's
+        files, so only a path in this delivery's own upload folder is accepted.
+        """
+        org_id = delivery.enrollment.course.organization.id
+        own_upload = re.fullmatch(rf"uploads/\d{{8}}/{org_id}/{delivery.id}/([^/\\]+)", str(file_path))
+        if not own_upload or own_upload[1] in (".", "..") or not PRIVATE_FILE_STORAGE.exists(file_path):
+            raise InvalidSubmissionFileError(_("File does not exist. Please upload it again."))
+        if PRIVATE_FILE_STORAGE.size(file_path) > 10 * 1024 * 1024:
+            raise InvalidSubmissionFileError(_("File size exceeds the maximum allowed limit of 10 MB."))
+        with PRIVATE_FILE_STORAGE.open(file_path) as file:
+            # Storage picks another name when this one is taken, e.g. by the file of
+            # an earlier submission.
+            stored_path = PRIVATE_FILE_STORAGE.save(
+                f"organizations/{org_id}/assignments/{delivery.id}/{own_upload[1]}", file
+            )
+        PRIVATE_FILE_STORAGE.delete(file_path)
+        return stored_path
 
     def private_file_url(self) -> Optional[str]:
         if self.file_submission:

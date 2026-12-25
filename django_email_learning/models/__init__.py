@@ -51,4 +51,10 @@ from .organizations import (
     SocialLink,
     domain_wide_email_enabled,
 )
-from .submissions import AssignmentFeedback, AssignmentSubmission, DecisionResponse, QuizSubmission
+from .submissions import (
+    AssignmentFeedback,
+    AssignmentSubmission,
+    DecisionResponse,
+    InvalidSubmissionFileError,
+    QuizSubmission,
+)

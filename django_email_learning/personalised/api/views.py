@@ -23,6 +23,7 @@ from django_email_learning.models import (
     DecisionResponse,
     Enrollment,
     EnrollmentStatus,
+    InvalidSubmissionFileError,
     Quiz,
     QuizOutcome,
     QuizSubmission,
@@ -185,10 +186,14 @@ class AssignmentSubmissionView(View):
 
         file_path = None
         if file_submission:
-            file_path = AssignmentSubmission.save_file(
-                file_path=file_submission,
-                delivery=delivery,
-            )
+            try:
+                file_path = AssignmentSubmission.save_file(
+                    file_path=file_submission,
+                    delivery=delivery,
+                )
+            except InvalidSubmissionFileError as e:
+                logger.warning(f"Assignment submission rejected for content delivery ID {delivery_id}: {e}")
+                return JsonResponse({"error": str(e)}, status=400)
 
         submission, created = AssignmentSubmission.objects.update_or_create(
             delivery=delivery,
