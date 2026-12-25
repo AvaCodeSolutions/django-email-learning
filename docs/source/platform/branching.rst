@@ -320,7 +320,8 @@ Track Analytics
 The course's **Analytics** tab includes a **Tracks** table with a row for each track:
 
 **Routed onto it**
-  Learners who were sent content on the track.
+  Learners who were sent content on the track. For a track without content, used to skip part of the
+  course, learners who were routed over it.
 
 **Finished**
   Learners who were then sent content outside the track, or completed the course.
@@ -345,8 +346,9 @@ up, so content a route skips does not look like learners leaving:
   rules. Learners who stop before they are routed show up here.
 
 **One funnel per route**
-  A route is the set of tracks a learner was sent content on, such as *Main path → Remedial*. It lists
-  only the content on that route, in the order learners receive it. Only routes that learners took are
+  A route is the set of tracks a learner was routed onto, such as *Main path → Remedial*. That includes
+  a track without content, used to skip part of the course. It lists only the content on that route, in
+  the order learners receive it. Only routes that learners took are
   shown: the five most common ones, with the number of learners on any others below them.
 
 A learner who branches again moves to the longer route, so the numbers of a route can go down.

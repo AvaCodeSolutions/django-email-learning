@@ -1,7 +1,7 @@
 """The completion funnel of a branching course, split by the routes learners took.
 
-A learner's route is the set of tracks they were sent content on. Counting a whole course
-in one funnel would show a drop wherever a route skips content, so each route is measured
+A learner's route is the set of tracks they were routed onto. Counting a whole course in
+one funnel would show a drop wherever a route skips content, so each route is measured
 against its own content only. Learners who have not got past the first branch point have
 no route yet; the content up to that point is counted across everyone instead.
 """
@@ -10,8 +10,14 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from django_email_learning.analytics import serializers
-from django_email_learning.models import ContentDelivery, ContentTrack, ContentTransition, CourseContent
-from django_email_learning.models.enums.delivery_status import DeliveryStatus
+from django_email_learning.analytics.journeys import (
+    Journey,
+    journeys_by_course,
+    rules_by_course,
+    sent_contents,
+    track_steps,
+)
+from django_email_learning.models import ContentTrack, ContentTransition, CourseContent
 from django_email_learning.services.content_sequence_service import contents_after
 from django_email_learning.services.course_graph import CourseGraph
 
@@ -22,7 +28,7 @@ MAX_ROUTES = 5
 class _Route:
     learners: int = 0
     reached: dict[int, int] = field(default_factory=lambda: defaultdict(int))
-    # Where the learners on this route stand, which decides what is still ahead of them.
+    # Where the learners still taking this route stand, which decides what is ahead of them.
     last_contents: set[int] = field(default_factory=set)
 
 
@@ -36,48 +42,30 @@ def route_funnels(organization_id: int, course_ids: list[int]) -> list[serialize
         return []
 
     graphs = CourseGraph.for_courses(set(course_titles))
-    rules: dict[int, list[tuple[int, int]]] = defaultdict(list)
-    for course_id, source_id, target_id in (
-        ContentTransition.objects.filter(source__course_id__in=course_titles)
-        .order_by("source_id", "order")
-        .values_list("source__course_id", "source_id", "target_id")
-    ):
-        rules[course_id].append((source_id, target_id))
-
-    # Content ids per enrollment, in the order they were sent.
-    journeys: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
-    for _, course_id, enrollment_id, content_id in (
-        ContentDelivery.objects.filter(
-            enrollment__course_id__in=course_titles,
-            delivery_schedules__status=DeliveryStatus.DELIVERED,
-        )
-        .order_by("id")
-        .values_list("id", "enrollment__course_id", "enrollment_id", "course_content_id")
-        .distinct()
-    ):
-        journeys[course_id][enrollment_id].append(content_id)
+    rules = rules_by_course(course_titles)
+    journeys = journeys_by_course(course_titles, rules)
 
     funnels = []
     for course_id, title in course_titles.items():
-        funnel = _course_funnel(graphs[course_id], title, rules[course_id], list(journeys[course_id].values()))
+        funnel = _course_funnel(graphs[course_id], title, rules[course_id], journeys[course_id])
         if funnel is not None:
             funnels.append(funnel)
     return funnels
 
 
 def _course_funnel(
-    graph: CourseGraph, title: str, rules: list[tuple[int, int]], journeys: list[list[int]]
+    graph: CourseGraph, title: str, rules: list[ContentTransition], journeys: list[Journey]
 ) -> serializers.CourseRouteFunnel | None:
-    sources = {source_id for source_id, _ in rules}
+    sources = {rule.source_id for rule in rules}
     first_branch = next((content for content in graph.published_on(None) if content.id in sources), None)
 
     routes: dict[frozenset[int], _Route] = defaultdict(_Route)
     reached_by_all: dict[int, int] = defaultdict(int)
     for journey in journeys:
-        sent = [content for content_id in journey if (content := graph.content(content_id)) is not None]
+        sent = sent_contents(graph, journey)
         for content in sent:
             reached_by_all[content.id] += 1
-        entered = frozenset(content.track_id for content in sent if content.track_id is not None)
+        entered = frozenset(step for step in track_steps(graph, rules, journey) if step is not None)
         passed_branch = first_branch is None or any(
             content.track_id is None and content.priority > first_branch.priority for content in sent
         )
@@ -85,7 +73,8 @@ def _course_funnel(
             continue
         route = routes[entered]
         route.learners += 1
-        route.last_contents.add(sent[-1].id)
+        if not journey.completed:
+            route.last_contents.add(sent[-1].id)
         for content in sent:
             route.reached[content.id] += 1
 
@@ -110,7 +99,7 @@ def _course_funnel(
 
 
 def _route_item(
-    graph: CourseGraph, title: str, rules: list[tuple[int, int]], entered: frozenset[int], route: _Route
+    graph: CourseGraph, title: str, rules: list[ContentTransition], entered: frozenset[int], route: _Route
 ) -> serializers.RouteFunnel:
     shown = set(route.reached)
     for content_id in route.last_contents:
@@ -126,7 +115,7 @@ def _route_item(
 
 
 def _in_route_order(
-    graph: CourseGraph, rules: list[tuple[int, int]], entered: frozenset[int]
+    graph: CourseGraph, rules: list[ContentTransition], entered: frozenset[int]
 ) -> tuple[list[CourseContent], list[int]]:
     """Published content on the main path and the entered tracks, and those tracks, as learners meet them.
 
@@ -136,7 +125,8 @@ def _in_route_order(
     """
     targets: dict[int, list[int]] = defaultdict(list)
     waiting_for: dict[int, set[int]] = {track_id: set() for track_id in entered}
-    for source_id, target_id in rules:
+    for rule in rules:
+        source_id, target_id = rule.source_id, rule.target_id
         source = graph.content(source_id)
         if target_id not in entered or source is None or not source.is_published:
             continue
