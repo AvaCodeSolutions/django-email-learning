@@ -2506,4 +2506,4 @@ google = ["google-auth-oauthlib"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0"
-content-hash = "4624ac26b311084d7bbf82b7f2e9d26729df70e2de76adf48cd8fd8b54cf5c57"
+content-hash = "78b8284669a3b7dc4831e22bbdaed9d61d8a7c9dacaf41078abbbc97d539bf9b"
