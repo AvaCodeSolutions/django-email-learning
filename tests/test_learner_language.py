@@ -296,6 +296,30 @@ def test_a_project_without_a_translation_keeps_its_own_language(course, active_e
     assert '<html lang="en-us" dir="ltr">' in mail.outbox[-1].alternatives[0][0]
 
 
+@pytest.mark.parametrize("staff_language", ["fr", "ar"])
+def test_an_email_does_not_follow_the_language_of_staff(catalogs, course, active_enrollment, staff_language):
+    # The project has no Dutch translation.
+    _set_language(course, "nl")
+
+    with translation.override(staff_language):
+        _send_assignment_review(active_enrollment)
+        assert translation.get_language() == staff_language
+
+    assert mail.outbox[-1].subject == "Your assignment has been approved"
+    assert '<html lang="en-us" dir="ltr">' in mail.outbox[-1].alternatives[0][0]
+
+
+def test_a_page_without_a_translation_keeps_the_language_of_the_visitor(
+    catalogs, course, content_delivery, anonymous_client
+):
+    _set_language(course, "nl")
+
+    with translation.override("ar"):
+        response = _get(anonymous_client, "quiz_public_view", _token(content_delivery))
+
+    _assert_page(response, ("ar", "rtl"))
+
+
 def test_a_language_the_project_does_not_support_is_not_activated(catalogs, course, settings):
     settings.LANGUAGES = [("en", "English"), ("de", "German")]
     _set_language(course, "ar")

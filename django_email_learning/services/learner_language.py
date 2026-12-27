@@ -44,27 +44,32 @@ def _is_translated(language: str) -> bool:
 
 
 def _language_to_activate(language: str) -> Optional[str]:
+    """The language to use for `language`, or None if the project cannot write in it."""
     try:
         # Only a language in LANGUAGES has working URLs under i18n_patterns.
         supported = get_supported_language_variant(language)
     except LookupError:
         return None
-    if supported == "en" and (get_language() or "").startswith("en-"):
+    active = get_language() or ""
+    if supported == "en" and active.startswith("en-"):
         # Keeps the project's own English, such as the date format of en-gb.
-        return None
+        return active
     return supported if _is_translated(supported) else None
 
 
 @contextmanager
-def language_of(source: "Course | Newsletter | None") -> Iterator[None]:
+def language_of(source: "Course | Newsletter | None", *, prefer_active: bool = False) -> Iterator[None]:
     """Render what a learner receives in the language of `source`.
 
-    Text direction and date formats follow, as they do for any active language. The active
-    language is kept when the project does not support or translate that of `source`:
+    Text direction and date formats follow, as they do for any active language. When the
+    project does not support or translate the language of `source`, LANGUAGE_CODE is used:
     otherwise the untranslated text would be labelled, and laid out, as a language it is
-    not in. It is also kept when there is no `source`.
+    not in. Pass `prefer_active` to keep the active language instead, where it is known to
+    be the learner's own. Without a `source` the active language is kept.
     """
     language = _language_to_activate(source.language) if source else None
+    if source and language is None and not prefer_active:
+        language = settings.LANGUAGE_CODE
     if language is None:
         yield
         return

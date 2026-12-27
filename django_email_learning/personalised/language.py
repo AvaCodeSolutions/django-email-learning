@@ -53,7 +53,8 @@ class LearnerLanguageMixin(View):
 
     def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:  # type: ignore[override]
         source = self.get_language_source(request, **kwargs)
-        with language_of(source):
+        # The request is the learner's, so its language is the next best one.
+        with language_of(source, prefer_active=True):
             response = super().dispatch(request, *args, **kwargs)
             if isinstance(response, SimpleTemplateResponse):
                 # Otherwise rendered after the view returns, in the language of the request.
