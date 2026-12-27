@@ -8,7 +8,9 @@
 </div>
 {% endif %}
 
+<div{% if content_language %} lang="{{ content_language }}"{% endif %}>
 {{ message|safe }}
+</div>
 
 {% if newsletter_title %}
 <p class="email-paragraph">{% blocktranslate %}You have also been subscribed to the <strong>{{ newsletter_title }}</strong> newsletter. If you did not intend to subscribe, you can <a href="{{ newsletter_unsubscribe_url }}">unsubscribe here</a>.{% endblocktranslate %}</p>

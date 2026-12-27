@@ -7,6 +7,7 @@ import logoVerticalLightUrl from '../../src/assets/logo-v-light.png';
 import logoVerticalDarkUrl from '../../src/assets/logo-v-dark.png';
 import { sanitizeImageUrl, sanitizeUrl } from '../../src/sanitizeUrl.js';
 import { getCookie } from '../../src/utils.js';
+import { useFocusWhen } from '../../src/useFocusWhen.js';
 
 const GOLDEN_RATIO = 1.618;
 const GOLDEN_RATIO_SQUARED = GOLDEN_RATIO * GOLDEN_RATIO;
@@ -17,6 +18,7 @@ const CommandResult = () => {
     const shareUrl = sanitizeUrl(rawShareUrl);
     const csrfToken = getCookie('csrftoken');
     const theme = useTheme();
+    const warningRef = useFocusWhen(localeMessages?.confirm_required_message);
 
     let logoUrl;
     if (customLogo) {
@@ -40,11 +42,11 @@ const CommandResult = () => {
     <Box sx={{ textAlign: 'center', py: { xs: 3, md: 4 } }}>
         <Box component="img" src={logoUrl} alt="Logo" sx={{ width: { xs: 160, md: 200 }, maxWidth: '80%', mb: { xs: 4, md: 6 } }} />
         { !errorMessage && !confirmationMessage ? <Alert severity='success' sx={{ maxWidth: 800, margin: '0 auto', backgroundColor: "background.light", textAlign: showCloseWindowMessage || showShareButtons ? 'center' : 'left' }}>
-           {successMessage}
-        </Alert> : confirmationMessage ? <Box><Typography variant='h6' align='center' sx={{ color: 'text.primary' }}>
+           <Box component='h1' sx={{ m: 0, font: 'inherit' }}>{successMessage}</Box>
+        </Alert> : confirmationMessage ? <Box><Typography variant='h6' component='h1' align='center' sx={{ color: 'text.primary' }}>
            {confirmationMessage}
         </Typography>
-        {localeMessages?.confirm_required_message && <Alert severity='warning' sx={{ maxWidth: 800, margin: '16px auto 0' }}>
+        {localeMessages?.confirm_required_message && <Alert severity='warning' ref={warningRef} tabIndex={-1} sx={{ maxWidth: 800, margin: '16px auto 0' }}>
            {localeMessages.confirm_required_message}
         </Alert>}
         <Box component='form' method='post' action={confirmUrl} sx={{ mt: 4 }}>
@@ -59,7 +61,7 @@ const CommandResult = () => {
             </Box>
             <Button type='submit' variant='contained' sx={{ px: 3, fontSize: '1rem' }}>{localeMessages['Unsubscribe']}</Button>
         </Box></Box>: <Alert severity="error" sx={{ maxWidth: 800, margin: '0 auto', textAlign: showCloseWindowMessage ? 'center' : 'left' }}>
-           {errorMessage} (ref: {ref})
+           <Box component='h1' sx={{ m: 0, font: 'inherit' }}>{errorMessage} (ref: {ref})</Box>
         </Alert>}
         { showShareButtons && <Box sx={{ mt: 3 }}>
             <ShareButtons

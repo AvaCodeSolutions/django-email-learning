@@ -1,7 +1,9 @@
 {% load i18n %}
-{% with brand_color="#636eec" %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as IS_RTL %}
+{% with brand_color="#5762ea" %}
 <!doctype html>
-<html amp4email data-css-strict>
+<html amp4email data-css-strict lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if IS_RTL %}rtl{% else %}ltr{% endif %}">
     <head>
         <meta charset="utf-8">
         <script async src="https://cdn.ampproject.org/v0.js"></script>
@@ -45,7 +47,6 @@
                 font-size: 19px;
             }
             .locale {
-                {% get_current_language_bidi as IS_RTL %}
                 {% if IS_RTL %}
                     direction: rtl;
                     text-align: right;
@@ -77,6 +78,18 @@
             .focus-target:focus {
                 outline: none;
             }
+            .email-muted-note {
+                font-size: 14px;
+                color: #6b7778;
+                text-align: center;
+                margin-top: 30px;
+            }
+            .email-muted-note a {
+                text-decoration: underline;
+            }
+            .color-brand {
+                color: {{ brand_color }};
+            }
             .result-illustration {
                 margin: 12px 0 4px;
                 text-align: center;
@@ -88,7 +101,7 @@
         </style>
     </head>
 <body>
-    <div class="background">
+    <div class="background" lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if IS_RTL %}rtl{% else %}ltr{% endif %}">
         <div class="locale">
             {% block content %}{% endblock %}
         </div>

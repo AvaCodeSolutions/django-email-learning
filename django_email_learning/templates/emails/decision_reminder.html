@@ -1,5 +1,6 @@
 {% extends "emails/base.html" %}
 {% load i18n %}
+{% load learner_emails %}
 {% load tz %}
 
 {% block content %}
@@ -19,7 +20,7 @@
         {% endif %}
     </div>
 
-    <p class="email-paragraph">{{ decision.prompt|linebreaksbr }}</p>
+    <p class="email-paragraph"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ decision.prompt|linebreaksbr }}</p>
 
     <div class="email-cta-wrap quiz-cta-wrap">
         <a href="{{ link }}" class="email-cta quiz-cta bg-brand">
@@ -29,6 +30,6 @@
     <p class="cta-hint">{% translate "This secure link opens the question directly." %}</p>
 
     <p class="email-muted-note">
-        {% blocktranslate %}If you wish to unsubscribe from this course, please <a href="{{ unsubscribe_link }}" class="color-brand" style="text-decoration: none;">click here</a>{% endblocktranslate %}.
+        {% unsubscribe_sentence unsubscribe_link %}
     </p>
 {% endblock %}

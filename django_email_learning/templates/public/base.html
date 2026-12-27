@@ -1,9 +1,10 @@
 {% load django_vite %}
 {% load i18n %}
 {% load static %}
+{% get_current_language as LANGUAGE_CODE %}
 {% get_current_language_bidi as IS_RTL %}
 <!doctype html>
-<html lang="en" dir="{% block direction %}{% if IS_RTL %}rtl{% else %}ltr{% endif %}{% endblock %}">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% block direction %}{% if IS_RTL %}rtl{% else %}ltr{% endif %}{% endblock %}">
   <head>
     {% vite_hmr_client %}
     {% vite_react_refresh %}

@@ -1,6 +1,8 @@
 {% load i18n %}
-{% with brand_color="#636eec" %}
-<html>
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as IS_RTL %}
+{% with brand_color="#5762ea" %}
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if IS_RTL %}rtl{% else %}ltr{% endif %}">
     <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <style>
@@ -28,7 +30,6 @@
             }
 
             .locale {
-                {% get_current_language_bidi as IS_RTL %}
                 {% if IS_RTL %}
                     direction: rtl;
                     text-align: right;
@@ -192,9 +193,12 @@
             }
             .email-muted-note {
                 font-size: 14px;
-                color: #7f8c8d;
+                color: #6b7778;
                 text-align: center;
                 margin-top: 50px;
+            }
+            .email-muted-note a {
+                text-decoration: underline;
             }
             .email-signoff {
                 margin-top: 24px;
@@ -274,13 +278,18 @@
             }
             .email-credit {
                 margin: 20px 0 0;
-                color: #6c757d;
+                color: #69727a;
+            }
+            /* The credit's link sets its own inline style, which is part of a translated string. */
+            .email-credit a {
+                text-decoration: underline !important;
             }
             {% block extra_styles %}{% endblock %}
         </style>
     </head>
 <body>
-    <div class="background">
+    {# Webmail such as Gmail drops the <html> tag, so the language is repeated here. #}
+    <div class="background" lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if IS_RTL %}rtl{% else %}ltr{% endif %}">
         <div class="mobile-content locale">
             {% block content %}{% endblock %}
         </div>

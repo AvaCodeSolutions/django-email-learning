@@ -1,11 +1,12 @@
 {% extends "emails/base.html" %}
 {% load i18n %}
+{% load learner_emails %}
 
 {% block content %}
-    <h2 class="email-title">{{ assignment.title }}</h2>
+    <h2 class="email-title"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ assignment.title }}</h2>
 
     <div class="email-panel reminder-panel">
-        <p class="email-paragraph" style="margin-bottom: 10px;">{{ assignment.description }}</p>
+        <p class="email-paragraph" style="margin-bottom: 10px;"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ assignment.description }}</p>
 
         {% if assignment.deadline_days > 0 %}
             <p class="email-paragraph" style="margin-bottom: 0;">
@@ -25,7 +26,7 @@
     </div>
 
     <p class="email-muted-note">
-        {% blocktranslate %}If you wish to unsubscribe from this course, please <a href="{{ unsubscribe_link }}" class="color-brand" style="text-decoration: none;">click here</a>{% endblocktranslate %}.
+        {% unsubscribe_sentence unsubscribe_link %}
     </p>
     {% if track_open_url %}<img src="{{ track_open_url }}" width="1" height="1" alt="" style="display:none;" />{% endif %}
 {% endblock %}

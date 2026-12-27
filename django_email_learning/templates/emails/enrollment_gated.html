@@ -1,6 +1,8 @@
 {% extends "emails/base.html" %}
 
 {% block content %}
+<div{% if content_language %} lang="{{ content_language }}"{% endif %}>
 {{ message|safe }}
+</div>
 {% if track_open_url %}<img src="{{ track_open_url }}" width="1" height="1" alt="" style="display:none;" />{% endif %}
 {% endblock %}

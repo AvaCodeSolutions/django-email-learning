@@ -2,6 +2,7 @@ import render, { useAppContext } from '../../src/render.jsx';
 import { useState } from 'react';
 import Layout from '../../public/components/Layout.jsx';
 import { sanitizeEndpointUrl } from '../../src/sanitizeUrl.js';
+import { useFocusWhen } from '../../src/useFocusWhen.js';
 import {
 	Alert,
 	Box,
@@ -24,6 +25,7 @@ const Decision = () => {
 		decision,
 		ref,
 		direction,
+		contentLanguage,
 	} = useAppContext();
 
 	const apiEndpoint = sanitizeEndpointUrl(rawApiEndpoint);
@@ -31,16 +33,18 @@ const Decision = () => {
 	const [optionId, setOptionId] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submissionMessage, setSubmissionMessage] = useState('');
-	const [formError, setFormError] = useState('');
+	const resultRef = useFocusWhen(submissionMessage);
+	const [formError, setFormError] = useState(null);
+	const errorRef = useFocusWhen(formError);
 
 	const submitAnswer = () => {
 		if (!optionId) {
-			setFormError(localeMessages.choose_an_answer || 'Choose one answer');
+			setFormError({ message: localeMessages.choose_an_answer || 'Choose one answer' });
 			return;
 		}
 
 		setIsSubmitting(true);
-		setFormError('');
+		setFormError(null);
 
 		fetch(`${apiEndpoint}`, {
 			method: 'POST',
@@ -61,7 +65,7 @@ const Decision = () => {
 				setSubmissionMessage(data.message || localeMessages.submission_success || '');
 			})
 			.catch((error) => {
-				setFormError(error.message || localeMessages.submission_error);
+				setFormError({ message: error.message || localeMessages.submission_error });
 			})
 			.finally(() => {
 				setIsSubmitting(false);
@@ -83,7 +87,7 @@ const Decision = () => {
 			>
 				{errorMessage ? (
 					<Alert severity="error">
-						<Typography variant="h6">
+						<Typography variant="h6" component="h1">
 							{localeMessages.error}: {errorMessage}{' '}
 							{ref && `(Ref: ${ref})`}
 						</Typography>
@@ -91,7 +95,7 @@ const Decision = () => {
 				) : submissionMessage ? (
 					<Box sx={{ textAlign: 'center' }}>
 						<Alert severity="success">
-							<Typography variant="h6">{submissionMessage}</Typography>
+							<Typography variant="h6" component="h1" ref={resultRef} tabIndex={-1} sx={{ outline: 'none' }}>{submissionMessage}</Typography>
 						</Alert>
 						<Box sx={{ mt: 5, fontSize: '0.8rem' }}>
 							<Typography>{localeMessages.close_window_message}</Typography>
@@ -99,26 +103,27 @@ const Decision = () => {
 					</Box>
 				) : (
 					<>
-						<Typography variant="h4" sx={{ mb: 2 }}>
+						<Typography id="decision-title" variant="h4" component="h1" lang={contentLanguage} sx={{ mb: 2 }}>
 							{decision?.title}
 						</Typography>
-						<Typography sx={{ mb: 3, whiteSpace: 'pre-line' }}>
+						<Typography id="decision-prompt" lang={contentLanguage} sx={{ mb: 3, whiteSpace: 'pre-line' }}>
 							{decision?.prompt}
 						</Typography>
 
 						{formError && (
-							<Alert severity="error" sx={{ mb: 2 }}>
-								<Typography>{formError}</Typography>
+							<Alert severity="error" ref={errorRef} tabIndex={-1} sx={{ mb: 2 }}>
+								<Typography>{formError.message}</Typography>
 							</Alert>
 						)}
 
 						<FormControl sx={{ width: '100%', mb: 3 }}>
 							<RadioGroup
-								aria-label={decision?.title}
+								aria-labelledby="decision-title decision-prompt"
+								lang={contentLanguage}
 								value={optionId}
 								onChange={(event) => {
 									setOptionId(event.target.value);
-									setFormError('');
+									setFormError(null);
 								}}
 							>
 								{(decision?.options || []).map((option) => (

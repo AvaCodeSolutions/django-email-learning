@@ -1,5 +1,6 @@
 {% extends "emails/base_amp.html" %}
 {% load i18n %}
+{% load learner_emails %}
 
 {% block extra_head %}
     <script async custom-element="amp-bind" src="https://cdn.ampproject.org/v0/amp-bind-0.1.js"></script>
@@ -32,7 +33,7 @@
 
 {% block content %}
 {% if track_open_url %}<amp-img src="{{ track_open_url }}" width="1" height="1" layout="fixed" alt=""></amp-img>{% endif %}
-<h2 class="email-title">{{ decision.title }}</h2>
+<h2 class="email-title"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ decision.title }}</h2>
 
 <p [hidden]="formState.submitted">
     {% translate "Your answer shapes what comes next in the course. Choose carefully: it can't be changed once sent." %}
@@ -41,8 +42,8 @@
 <div class="paper">
 <form method="post" action-xhr="{{ amp_action_url }}" on="submit-success:AMP.setState({ formState: { submitted: true } }),decision-result.focus">
 <div [hidden]="formState.submitted">
-    <p>{{ decision.prompt|linebreaksbr }}</p>
-    <div class="options-wrap">
+    <p id="decision-prompt"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ decision.prompt|linebreaksbr }}</p>
+    <div class="options-wrap" role="radiogroup" aria-labelledby="decision-prompt"{% if content_language %} lang="{{ content_language }}"{% endif %}>
     {% for option in decision.options.all %}
         <label class="option-label">
             <input type="radio" name="option_id" value="{{ option.id }}" required>
@@ -67,7 +68,7 @@
     </div>
     </div>
 
-    <div submit-error>
+    <div submit-error role="alert">
         <template type="amp-mustache">
         <p>{% templatetag openvariable %}error{% templatetag closevariable %}</p>
         <p>
@@ -77,4 +78,6 @@
     </div>
 </form>
 </div>
+
+<p class="email-muted-note">{% unsubscribe_sentence unsubscribe_link %}</p>
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends "emails/base.html" %}
 {% load i18n %}
+{% load learner_emails %}
 {% load tz %}
 
 {% block extra_styles %}
@@ -66,6 +67,6 @@
     {% endif %}
 
     <p class="email-muted-note">
-        {% blocktranslate %}If you wish to unsubscribe from this course, please <a href="{{ unsubscribe_link }}" class="color-brand" style="text-decoration: none;">click here</a>{% endblocktranslate %}.
+        {% unsubscribe_sentence unsubscribe_link %}
     </p>
 {% endblock %}
