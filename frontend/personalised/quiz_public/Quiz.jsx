@@ -171,6 +171,7 @@ const Quiz = () => {
                                         key={aIndex}
                                         sx={{
                                             display: 'flex',
+                                            flexWrap: 'wrap',
                                             alignItems: 'center',
                                             gap: 1,
                                             border: '1px solid',
@@ -183,12 +184,16 @@ const Quiz = () => {
                                         }}
                                     >
                                         {visualState.icon}
-                                        <Typography lang={contentLanguage} sx={{ color: visualState.color, flex: 1 }}>
+                                        <Typography lang={contentLanguage} sx={{ color: visualState.color, flex: '1 1 8rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                                             {answer.text}
                                         </Typography>
-                                        {visualState.chips.map((chip, chipIndex) => (
-                                            <Chip key={chipIndex} label={chip.label} size="small" color={chip.color} variant={chip.variant} />
-                                        ))}
+                                        {visualState.chips.length > 0 && (
+                                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                                {visualState.chips.map((chip, chipIndex) => (
+                                                    <Chip key={chipIndex} label={chip.label} size="small" color={chip.color} variant={chip.variant} />
+                                                ))}
+                                            </Box>
+                                        )}
                                     </Box>
                                 );
                             })}
