@@ -6,6 +6,25 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.33.0] - 2026-12-27
+
+### Added
+
+- **Emails and learner pages work better with assistive technology**: What learners receive is now easier to use with a keyboard, a screen reader or low vision, aiming for WCAG 2.2 AA. Emails and pages state their language, and course content is marked with the language of the course. On the quiz, assignment, decision and certificate form pages, keyboard focus moves to the result or the error after submitting, and quiz and decision answers are grouped under their question. The file upload button shows when it has keyboard focus.
+- **Unsubscribe link in interactive emails**: The AMP versions of quiz and decision emails had no unsubscribe link and now have one.
+
+### Fixed
+
+- **A quiz that could not be sent gave no useful message**: If sending the answers fails, the learner now sees an error and can try again.
+
+### Changed
+
+- **Quiz feedback labels the learner's own answers**: Their choices are now marked "Your Answer", instead of being shown only by color and an icon.
+- **Clearer unsubscribe sentence in course emails**: It now reads "You can unsubscribe from this course at any time." and the link is underlined. If your project has its own translations, add the new string to your catalogs and translate it: `You can %(link_start)sunsubscribe from this course%(link_end)s at any time.` Until you do, your translation of the earlier sentence is still used.
+- **Slightly darker colors in emails**: The brand color is now `#5762ea` instead of `#636eec`, and the muted text is darker too, so that both are easier to read.
+- **Pillow 13.1 and later 13.x versions can be installed**: The allowed range is now `>=13.0.0,<14.0.0`. Pillow 13.0.0 has a vulnerability in its `ImageMath` module (CVE-2026-137940) that has no fixed release yet. This library does not use that module. The wider range lets you install the fix as soon as it is out.
+- **Only the latest release receives security fixes**: The security policy now says so. Fixes are not backported to earlier versions.
+
 ## [7.32.1] - 2026-12-25
 
 ### Fixed
