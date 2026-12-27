@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Layout from '../../public/components/Layout.jsx';
 import FileUpload from '../../src/components/FileUpload.jsx';
 import { sanitizeEndpointUrl } from '../../src/sanitizeUrl.js';
+import { useFocusWhen } from '../../src/useFocusWhen.js';
 import {
 	Alert,
 	Box,
@@ -23,6 +24,7 @@ const Assignment = () => {
 		assignment,
 		ref,
 		direction,
+		contentLanguage,
 	} = useAppContext();
 
 	const apiEndpoint = sanitizeEndpointUrl(rawApiEndpoint);
@@ -33,7 +35,9 @@ const Assignment = () => {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submissionSuccess, setSubmissionSuccess] = useState(false);
 	const [submissionMessage, setSubmissionMessage] = useState('');
-	const [formError, setFormError] = useState('');
+	const resultRef = useFocusWhen(submissionSuccess);
+	const [formError, setFormError] = useState(null);
+	const errorRef = useFocusWhen(formError);
 
 	const requiresTextSubmission = Boolean(assignment?.requires_text_submission);
 	const requiresFileSubmission = Boolean(assignment?.requires_file_submission);
@@ -51,12 +55,12 @@ const Assignment = () => {
 	const submitAssignment = () => {
 		const validationError = validateSubmission();
 		if (validationError) {
-			setFormError(validationError);
+			setFormError({ message: validationError });
 			return;
 		}
 
 		setIsSubmitting(true);
-		setFormError('');
+		setFormError(null);
 
 		fetch(`${apiEndpoint}`, {
 			method: 'POST',
@@ -84,7 +88,7 @@ const Assignment = () => {
 				);
 			})
 			.catch((error) => {
-				setFormError(error.message || localeMessages.submission_error);
+				setFormError({ message: error.message || localeMessages.submission_error });
 			})
 			.finally(() => {
 				setIsSubmitting(false);
@@ -109,19 +113,19 @@ const Assignment = () => {
 						{!submissionSuccess ? (
 							<>
 								<Box sx={{ mb: 3 }}>
-									<Typography variant="h4" sx={{ mb: 1 }}>
+									<Typography variant="h4" component="h1" lang={contentLanguage} sx={{ mb: 1 }}>
 										{assignment?.title}
 									</Typography>
 									{assignment?.description && (
-										<Typography sx={{ color: 'text.secondary' }}>
+										<Typography lang={contentLanguage} sx={{ color: 'text.secondary' }}>
 											{assignment.description}
 										</Typography>
 									)}
 								</Box>
 
 								{formError && (
-									<Alert severity="error" sx={{ mb: 2 }}>
-										<Typography>{formError}</Typography>
+									<Alert severity="error" ref={errorRef} tabIndex={-1} sx={{ mb: 2 }}>
+										<Typography>{formError.message}</Typography>
 									</Alert>
 								)}
 
@@ -138,6 +142,7 @@ const Assignment = () => {
 										onChange={(event) =>
 											setTextSubmission(event.target.value)
 										}
+										slotProps={{ htmlInput: { 'aria-required': true } }}
 										sx={{ mb: 3 }}
 									/>
 								)}
@@ -164,12 +169,12 @@ const Assignment = () => {
 											}
 											onUploadSuccess={(data) => {
 												setFilePath(data.file_path || '');
-												setFormError('');
+												setFormError(null);
 											}}
 											onUploadError={(error) => {
-												setFormError(
-													error?.message || localeMessages.submission_error
-												);
+												setFormError({
+													message: error?.message || localeMessages.submission_error,
+												});
 											}}
 										/>
 									</Box>
@@ -189,7 +194,7 @@ const Assignment = () => {
 						) : (
 							<Box sx={{ textAlign: 'center' }}>
 								<Alert severity="success">
-									<Typography variant="h6">
+									<Typography variant="h6" component="h1" ref={resultRef} tabIndex={-1} sx={{ outline: 'none' }}>
 										{submissionMessage}
 									</Typography>
 								</Alert>
@@ -203,7 +208,7 @@ const Assignment = () => {
 					</Box>
 				) : (
 					<Alert severity="error">
-						<Typography variant="h6">
+						<Typography variant="h6" component="h1">
 							{localeMessages.error}: {errorMessage}{' '}
 							{ref && `(Ref: ${ref})`}
 						</Typography>

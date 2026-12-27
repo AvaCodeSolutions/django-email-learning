@@ -192,6 +192,7 @@ class SendNewslettersJob:
         context = {
             "subject": sendout.subject,
             "body": render_buttons(sendout.body, button_values, sendout.newsletter.organization.brand_color),
+            "content_language": sendout.newsletter.language,
             "newsletter_title": sendout.newsletter.title,
             "unsubscribe_url": full_unsubscribe_url,
             "social_links": sendout.newsletter.organization.social_links.all(),

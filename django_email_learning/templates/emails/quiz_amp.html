@@ -1,5 +1,6 @@
 {% extends "emails/base_amp.html" %}
 {% load i18n %}
+{% load learner_emails %}
 
 {% block extra_head %}
     <script async custom-element="amp-bind" src="https://cdn.ampproject.org/v0/amp-bind-0.1.js"></script>
@@ -94,6 +95,11 @@
         color: #2f6f33;
         background: #e6f4ea;
     }
+    .quiz-feedback-chip-selected {
+        border-color: #6c757d;
+        color: #495057;
+        background: #ffffff;
+    }
     .quiz-feedback-answer-correct-selected {
         border-color: #4caf50;
         background: #d9f2db;
@@ -118,7 +124,7 @@
 
 {% block content %}
 {% if track_open_url %}<amp-img src="{{ track_open_url }}" width="1" height="1" layout="fixed" alt=""></amp-img>{% endif %}
-<h2 class="email-title">{{ quiz.title }}</h2>
+<h2 class="email-title"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ quiz.title }}</h2>
 
 <p [hidden]="formState.submitted">
     {% translate "Please select all correct answers for each question. Note that some questions may have multiple correct answers. This quiz uses negative marking for incorrect choices; if you are unsure, it is better to leave the question unanswered." %}
@@ -132,8 +138,8 @@
   <div class="vertical-container">
   {% for question in quiz.questions.all %}
     {% if question.id in question_ids %}
-    <div class="vertical-stack">
-        <p class="question">{{ question.text }}</p>
+    <div class="vertical-stack" role="group" aria-labelledby="question-{{ question.id }}"{% if content_language %} lang="{{ content_language }}"{% endif %}>
+        <p class="question" id="question-{{ question.id }}">{{ question.text }}</p>
         <div class="choices-wrap">
         {% for answer in question.answers.all %}
             <label class="choice-label">
@@ -189,15 +195,16 @@
                 {% templatetag openvariable %}#is_correct{% templatetag closevariable %}
                 {% templatetag openvariable %}#user_selected{% templatetag closevariable %}
                 <div class="quiz-feedback-answer quiz-feedback-answer-correct-selected">
-                    <span class="quiz-feedback-answer-icon">&#10003;</span>
+                    <span class="quiz-feedback-answer-icon" aria-hidden="true">&#10003;</span>
                     <span class="quiz-feedback-answer-text">{% templatetag openvariable %}text{% templatetag closevariable %}</span>
+                    <span class="quiz-feedback-chip quiz-feedback-chip-selected">{% translate "Your Answer" %}</span>
                     <span class="quiz-feedback-chip">{% translate "Correct answer" %}</span>
                 </div>
                 {% templatetag openvariable %}/user_selected{% templatetag closevariable %}
 
                 {% templatetag openvariable %}^user_selected{% templatetag closevariable %}
                 <div class="quiz-feedback-answer quiz-feedback-answer-correct">
-                    <span class="quiz-feedback-answer-icon">&#10003;</span>
+                    <span class="quiz-feedback-answer-icon" aria-hidden="true">&#10003;</span>
                     <span class="quiz-feedback-answer-text">{% templatetag openvariable %}text{% templatetag closevariable %}</span>
                     <span class="quiz-feedback-chip">{% translate "Correct answer" %}</span>
                 </div>
@@ -207,14 +214,15 @@
                 {% templatetag openvariable %}^is_correct{% templatetag closevariable %}
                 {% templatetag openvariable %}#user_selected{% templatetag closevariable %}
                 <div class="quiz-feedback-answer quiz-feedback-answer-selected-wrong">
-                    <span class="quiz-feedback-answer-icon">&#10007;</span>
+                    <span class="quiz-feedback-answer-icon" aria-hidden="true">&#10007;</span>
                     <span class="quiz-feedback-answer-text">{% templatetag openvariable %}text{% templatetag closevariable %}</span>
+                    <span class="quiz-feedback-chip quiz-feedback-chip-selected">{% translate "Your Answer" %}</span>
                 </div>
                 {% templatetag openvariable %}/user_selected{% templatetag closevariable %}
 
                 {% templatetag openvariable %}^user_selected{% templatetag closevariable %}
                 <div class="quiz-feedback-answer quiz-feedback-answer-neutral">
-                    <span class="quiz-feedback-answer-icon">&#9675;</span>
+                    <span class="quiz-feedback-answer-icon" aria-hidden="true">&#9675;</span>
                     <span class="quiz-feedback-answer-text">{% templatetag openvariable %}text{% templatetag closevariable %}</span>
                 </div>
                 {% templatetag openvariable %}/user_selected{% templatetag closevariable %}
@@ -228,7 +236,7 @@
     </div>
     </div>
 
-    <div submit-error>
+    <div submit-error role="alert">
         <p>
         {% blocktranslate %}Something went wrong. You can try to submit this quiz from <a href='{{ link }}'>here</a> instead.{% endblocktranslate %}
         </p>
@@ -236,5 +244,7 @@
 
 </form>
 </div>
+
+<p class="email-muted-note">{% unsubscribe_sentence unsubscribe_link %}</p>
 
 {% endblock %}

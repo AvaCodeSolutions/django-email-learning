@@ -13,9 +13,9 @@ import { sanitizeImageUrl } from "../../src/sanitizeUrl.js";
 
 const Certificate = () => {
     const { errorMessage } = useAppContext();
-    return (<>{ errorMessage ? <Alert severity="error" sx={{ maxWidth: 800, margin: '20px auto' }}>
-       {errorMessage}
-    </Alert> : <CertificateContent /> }</>);
+    return (<main>{ errorMessage ? <Alert severity="error" sx={{ maxWidth: 800, margin: '20px auto' }}>
+       <Box component="h1" sx={{ m: 0, font: 'inherit' }}>{errorMessage}</Box>
+    </Alert> : <CertificateContent /> }</main>);
 }
 
 const CertificateContent = () => {
@@ -24,7 +24,11 @@ const CertificateContent = () => {
     const logoUrl = sanitizeImageUrl(rawLogoUrl);
 
     return (
+        // Focusable, so a certificate wider than the screen can be scrolled with the keyboard.
         <Box
+            role="group"
+            aria-label={localeMessages['title']}
+            tabIndex={0}
             sx={{
                 p: { xs: 1, sm: 2, md: 4},
                 '@media print': {
@@ -158,6 +162,7 @@ const CertificateContent = () => {
                 </Typography>
                 <Typography
                     variant="h3"
+                    component="div"
                     align="center"
                     sx={(theme) => ({
                         fontFamily: theme.typography.fontFamily,

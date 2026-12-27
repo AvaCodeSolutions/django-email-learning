@@ -1,8 +1,9 @@
 {% load django_vite %}
 {% load static %}
 {% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
   <head>
     {% vite_hmr_client %}
     {% vite_react_refresh %}

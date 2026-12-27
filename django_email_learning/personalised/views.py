@@ -199,6 +199,7 @@ class AssignmentPublicView(BaseTemplateView):
                 context={
                     "appContext": {
                         "assignment": assignment_data,
+                        "contentLanguage": enrollment.course.language,
                         "token": token,
                         "csrfToken": request.META.get("CSRF_COOKIE", ""),
                         "apiEndpoint": reverse("django_email_learning:api_personalised:assignment_submission"),
@@ -215,6 +216,7 @@ class AssignmentPublicView(BaseTemplateView):
                         },
                     }
                     | self.get_app_context(),
+                    "page_title": assignment.title,
                 }
             )
 
@@ -227,9 +229,11 @@ class AssignmentPublicView(BaseTemplateView):
                         "appContext": {
                             "errorMessage": _("The assignment link has already been used and is not valid anymore."),
                             "localeMessages": {
+                                "error": _("Error"),
                                 "close_window_message": _("You can now close this window!"),
                             },
-                        }
+                        },
+                        "page_title": _("Invalid Assignment"),
                     }
                 )
             return self.error_response(
@@ -298,6 +302,7 @@ class DecisionPublicView(BaseTemplateView):
             context={
                 "appContext": {
                     "decision": PublicDecisionSerializer.model_validate(decision).model_dump(),
+                    "contentLanguage": delivery.enrollment.course.language,
                     "token": token,
                     "csrfToken": request.META.get("CSRF_COOKIE", ""),
                     "apiEndpoint": reverse("django_email_learning:api_personalised:decision_submission"),
@@ -361,6 +366,7 @@ class QuizPublicView(BaseTemplateView):
                 context={
                     "appContext": {
                         "quiz": quiz_data,
+                        "contentLanguage": enrollment.course.language,
                         "token": token,
                         "csrfToken": request.META.get("CSRF_COOKIE", ""),
                         "apiEndpoint": reverse("django_email_learning:api_personalised:quiz_submission"),
@@ -383,6 +389,9 @@ class QuizPublicView(BaseTemplateView):
                             "cancel": _("Cancel"),
                             "submit": _("Submit"),
                             "try_again": _("Try Again"),
+                            "your_answer": _("Your Answer"),
+                            "correct_answer": _("Correct answer"),
+                            "submission_error": _("An error occurred while sending data. Please try again later."),
                             "close_window_message": _("You can now close this window!"),
                             "non_blocking_quiz_caption": _(
                                 "This quiz is for practice and does not affect your course progress."
@@ -391,6 +400,7 @@ class QuizPublicView(BaseTemplateView):
                         },
                     }
                     | self.get_app_context(),
+                    "page_title": quiz.title,
                 }
             )
 
@@ -447,6 +457,7 @@ class CertificateFormView(BaseTemplateView):
                     },
                 }
                 | self.get_app_context(),
+                "page_title": _("Certificate of Completion"),
             }
         )
 

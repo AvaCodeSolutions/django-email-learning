@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
@@ -7,6 +7,7 @@ import ShareIcon from '@mui/icons-material/Share';
 import { buildShareLinks } from './shareLinks.js';
 
 const COPIED_FEEDBACK_MS = 2000;
+const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
 
 function ShareButtons({ url, title, messages, label, centered = false }) {
     const [copied, setCopied] = useState(false);
@@ -94,6 +95,7 @@ function ShareButtons({ url, title, messages, label, centered = false }) {
                     </Tooltip>
                 )}
             </Stack>
+            <Box role="status" sx={visuallyHidden}>{copied ? copyLabel : ''}</Box>
         </Stack>
     );
 }
