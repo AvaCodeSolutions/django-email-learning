@@ -6,6 +6,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from django_email_learning.jobs.job_metrics import track_job_execution
 from django_email_learning.jobs.queue_utils import resolve_queue
@@ -21,6 +22,7 @@ from django_email_learning.models import (
 from django_email_learning.ports.task_queue_protocol import TaskQueueProtocol
 from django_email_learning.services.email_buttons import link_variables, render_as_text, render_buttons
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import metric_service
 
 logger = logging.getLogger(__name__)
@@ -185,10 +187,6 @@ class SendNewslettersJob:
         # A subscriber has no enrollment, so a button here can only carry their email.
         button_values = link_variables(email=email)
         text_body = render_as_text(sendout.body, button_values)
-        plain_body = (
-            f"{text_body}\n\n---\nTo unsubscribe, visit: {full_unsubscribe_url}" if full_unsubscribe_url else text_body
-        )
-
         context = {
             "subject": sendout.subject,
             "body": render_buttons(sendout.body, button_values, sendout.newsletter.organization.brand_color),
@@ -206,6 +204,13 @@ class SendNewslettersJob:
             else None
         )
 
+        plain_body = text_body
+        with language_of(sendout.newsletter):
+            if full_unsubscribe_url:
+                unsubscribe = _("To unsubscribe, visit: %(url)s") % {"url": full_unsubscribe_url}
+                plain_body = f"{text_body}\n\n---\n{unsubscribe}"
+            html_body = render_to_string("emails/newsletter_sendout.html", context)
+
         msg = EmailMultiAlternatives(
             subject=sendout.subject,
             body=plain_body,
@@ -213,5 +218,5 @@ class SendNewslettersJob:
             to=[email],
             headers=headers,
         )
-        msg.attach_alternative(render_to_string("emails/newsletter_sendout.html", context), "text/html")
+        msg.attach_alternative(html_body, "text/html")
         email_sender_service.send(msg)

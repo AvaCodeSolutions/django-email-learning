@@ -11,6 +11,7 @@ from django_email_learning.services.command_models.abstract_command import (
 )
 from django_email_learning.services.email_buttons import link_variables, render_as_text, render_buttons
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.utils import mask_email
 
 
@@ -34,20 +35,21 @@ def _send_gate_email(
     track_open_url: Optional[str] = None,
 ) -> None:
     button_values = link_variables(enrollment_id=enrollment_id, email=email)
-    context = {
-        "message": render_buttons(message, button_values, content.course.organization.brand_color),
-        "message_text": render_as_text(message, button_values),
-        "unsubscribe_link": content.course.generate_unsubscribe_link(email),
-        "track_open_url": track_open_url,
-        **email_sender_service.organization_footer_context(content.course),
-    }
-    email_message = EmailMultiAlternatives(
-        subject=subject,
-        body=render_to_string("emails/gate.txt", context),
-        from_email=email_sender_service.from_email_for_course(content.course),
-        to=[email],
-    )
-    email_message.attach_alternative(render_to_string("emails/gate.html", context), "text/html")
+    with language_of(content.course):
+        context = {
+            "message": render_buttons(message, button_values, content.course.organization.brand_color),
+            "message_text": render_as_text(message, button_values),
+            "unsubscribe_link": content.course.generate_unsubscribe_link(email),
+            "track_open_url": track_open_url,
+            **email_sender_service.organization_footer_context(content.course),
+        }
+        email_message = EmailMultiAlternatives(
+            subject=subject,
+            body=render_to_string("emails/gate.txt", context),
+            from_email=email_sender_service.from_email_for_course(content.course),
+            to=[email],
+        )
+        email_message.attach_alternative(render_to_string("emails/gate.html", context), "text/html")
     email_sender_service.send(email_message)
 
 

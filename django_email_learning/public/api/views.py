@@ -32,6 +32,7 @@ from django_email_learning.services.command_models.exceptions.learner_cap_exceed
     LearnerCapExceededError,
 )
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.newsletter_subscription_service import (
     default_max_subscribers,
     has_room_for,
@@ -109,27 +110,28 @@ def _send_newsletter_confirmation_email(subscriber: NewsletterSubscriber) -> Non
     NewsletterSubscriber. Subscribers stay unconfirmed - and are excluded
     from sendouts - until they click through.
     """
-    site_base_url = str(settings.DJANGO_EMAIL_LEARNING["SITE_BASE_URL"]).rstrip("/")
-    confirmation_path = reverse(
-        "django_email_learning:public:newsletter_confirm_subscription",
-        kwargs={"token": subscriber.confirm_token},
-    )
-    template_context = {
-        "newsletter_title": subscriber.newsletter.title,
-        "organization_name": subscriber.newsletter.organization.name,
-        "confirmation_link": f"{site_base_url}{confirmation_path}",
-    }
+    with language_of(subscriber.newsletter):
+        site_base_url = str(settings.DJANGO_EMAIL_LEARNING["SITE_BASE_URL"]).rstrip("/")
+        confirmation_path = reverse(
+            "django_email_learning:public:newsletter_confirm_subscription",
+            kwargs={"token": subscriber.confirm_token},
+        )
+        template_context = {
+            "newsletter_title": subscriber.newsletter.title,
+            "organization_name": subscriber.newsletter.organization.name,
+            "confirmation_link": f"{site_base_url}{confirmation_path}",
+        }
 
-    email = EmailMultiAlternatives(
-        subject=_("Confirm your newsletter subscription"),
-        body=render_to_string("emails/newsletter_confirmation.txt", template_context),
-        from_email=email_sender_service.from_email,
-        to=[subscriber.email],
-    )
-    email.attach_alternative(
-        render_to_string("emails/newsletter_confirmation.html", template_context),
-        "text/html",
-    )
+        email = EmailMultiAlternatives(
+            subject=_("Confirm your newsletter subscription"),
+            body=render_to_string("emails/newsletter_confirmation.txt", template_context),
+            from_email=email_sender_service.from_email,
+            to=[subscriber.email],
+        )
+        email.attach_alternative(
+            render_to_string("emails/newsletter_confirmation.html", template_context),
+            "text/html",
+        )
     email_sender_service.send(email)
 
 

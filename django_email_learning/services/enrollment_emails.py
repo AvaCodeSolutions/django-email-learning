@@ -35,6 +35,7 @@ from django_email_learning.models import Course, Enrollment, NewsletterSubscribe
 from django_email_learning.services import jwt_service
 from django_email_learning.services.email_buttons import link_variables, render_as_text, render_buttons
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.utils import mask_email
 
 logger = logging.getLogger(__name__)
@@ -248,20 +249,21 @@ def send_enrollment_email(enrollment: Enrollment) -> bool:
     if not has_content(body):
         logger.info(f"Course {course.id} has an empty enrollment email; nothing sent for {enrollment.id}.")
         return False
-    message, message_text = _render(body, enrollment)
-    context = {
-        "message": message,
-        "message_text": message_text,
-        "track_open_url": enrollment_email_open_url(enrollment),
-        **email_sender_service.organization_footer_context(course),
-    }
-    email = EmailMultiAlternatives(
-        subject=fill_placeholders(enrollment_email_subject(course), course),
-        body=render_to_string("emails/enrollment_gated.txt", context),
-        from_email=email_sender_service.from_email_for_course(course),
-        to=[enrollment.learner.email],
-    )
-    email.attach_alternative(render_to_string("emails/enrollment_gated.html", context), "text/html")
+    with language_of(course):
+        message, message_text = _render(body, enrollment)
+        context = {
+            "message": message,
+            "message_text": message_text,
+            "track_open_url": enrollment_email_open_url(enrollment),
+            **email_sender_service.organization_footer_context(course),
+        }
+        email = EmailMultiAlternatives(
+            subject=fill_placeholders(enrollment_email_subject(course), course),
+            body=render_to_string("emails/enrollment_gated.txt", context),
+            from_email=email_sender_service.from_email_for_course(course),
+            to=[enrollment.learner.email],
+        )
+        email.attach_alternative(render_to_string("emails/enrollment_gated.html", context), "text/html")
     email_sender_service.send(email)
     enrollment.enrollment_email_type = "enrollment"
     enrollment.save(update_fields=["enrollment_email_type"])
@@ -272,14 +274,18 @@ def send_enrollment_email(enrollment: Enrollment) -> bool:
 def send_verification_reminder(enrollment: Enrollment) -> None:
     """Remind the learner of an unverified enrollment to verify it, with a fresh link."""
     course = enrollment.course
-    context = {**verification_email_context(enrollment), "track_open_url": enrollment_email_open_url(enrollment, True)}
-    email = EmailMultiAlternatives(
-        subject=_("Reminder: verify your enrollment in %(course_title)s") % {COURSE_TITLE: course.title},
-        body=render_to_string("emails/enrollment_verification_reminder.txt", context),
-        from_email=email_sender_service.from_email_for_course(course),
-        to=[enrollment.learner.email],
-    )
-    email.attach_alternative(render_to_string("emails/enrollment_verification_reminder.html", context), "text/html")
+    with language_of(course):
+        context = {
+            **verification_email_context(enrollment),
+            "track_open_url": enrollment_email_open_url(enrollment, True),
+        }
+        email = EmailMultiAlternatives(
+            subject=_("Reminder: verify your enrollment in %(course_title)s") % {COURSE_TITLE: course.title},
+            body=render_to_string("emails/enrollment_verification_reminder.txt", context),
+            from_email=email_sender_service.from_email_for_course(course),
+            to=[enrollment.learner.email],
+        )
+        email.attach_alternative(render_to_string("emails/enrollment_verification_reminder.html", context), "text/html")
     email_sender_service.send(email)
 
 
@@ -289,20 +295,21 @@ def send_enrollment_reminder(enrollment: Enrollment) -> bool:
     body = enrollment_reminder_body(course)
     if not has_content(body):
         return False
-    message, message_text = _render(body, enrollment)
-    context = {
-        "message": message,
-        "message_text": message_text,
-        "track_open_url": enrollment_email_open_url(enrollment, reminder=True),
-        **email_sender_service.organization_footer_context(course),
-    }
-    email = EmailMultiAlternatives(
-        subject=fill_placeholders(enrollment_reminder_subject(course), course),
-        body=render_to_string("emails/enrollment_gated.txt", context),
-        from_email=email_sender_service.from_email_for_course(course),
-        to=[enrollment.learner.email],
-    )
-    email.attach_alternative(render_to_string("emails/enrollment_gated.html", context), "text/html")
+    with language_of(course):
+        message, message_text = _render(body, enrollment)
+        context = {
+            "message": message,
+            "message_text": message_text,
+            "track_open_url": enrollment_email_open_url(enrollment, reminder=True),
+            **email_sender_service.organization_footer_context(course),
+        }
+        email = EmailMultiAlternatives(
+            subject=fill_placeholders(enrollment_reminder_subject(course), course),
+            body=render_to_string("emails/enrollment_gated.txt", context),
+            from_email=email_sender_service.from_email_for_course(course),
+            to=[enrollment.learner.email],
+        )
+        email.attach_alternative(render_to_string("emails/enrollment_gated.html", context), "text/html")
     email_sender_service.send(email)
     return True
 
@@ -316,34 +323,35 @@ def send_welcome_email(enrollment: Enrollment) -> None:
         image_url = course.image.url
         course_image_url = image_url if image_url.startswith(("http://", "https://")) else site_base_url + image_url
 
-    message, message_text = _render(welcome_email_body(course), enrollment)
-    context = {
-        "course_title": course.title,
-        "message": message,
-        "message_text": message_text,
-        **email_sender_service.organization_footer_context(course),
-    }
-    newsletter_subscriber = (
-        NewsletterSubscriber.objects.filter(newsletter=course.newsletter, email=enrollment.learner.email).first()
-        if course.newsletter
-        else None
-    )
-    if newsletter_subscriber:
-        unsubscribe_path = reverse(
-            "django_email_learning:public:newsletter_unsubscribe",
-            kwargs={"token": newsletter_subscriber.unsubscribe_token},
+    with language_of(course):
+        message, message_text = _render(welcome_email_body(course), enrollment)
+        context = {
+            "course_title": course.title,
+            "message": message,
+            "message_text": message_text,
+            **email_sender_service.organization_footer_context(course),
+        }
+        newsletter_subscriber = (
+            NewsletterSubscriber.objects.filter(newsletter=course.newsletter, email=enrollment.learner.email).first()
+            if course.newsletter
+            else None
         )
-        context["newsletter_title"] = course.newsletter.title  # type: ignore[union-attr]
-        context["newsletter_unsubscribe_url"] = f"{site_base_url}{unsubscribe_path}"
+        if newsletter_subscriber:
+            unsubscribe_path = reverse(
+                "django_email_learning:public:newsletter_unsubscribe",
+                kwargs={"token": newsletter_subscriber.unsubscribe_token},
+            )
+            context["newsletter_title"] = course.newsletter.title  # type: ignore[union-attr]
+            context["newsletter_unsubscribe_url"] = f"{site_base_url}{unsubscribe_path}"
 
-    email = EmailMultiAlternatives(
-        subject=fill_placeholders(welcome_email_subject(course), course),
-        body=render_to_string("emails/enrollment_verified.txt", context),
-        from_email=email_sender_service.from_email_for_course(course),
-        to=[enrollment.learner.email],
-    )
-    email.attach_alternative(
-        render_to_string("emails/enrollment_verified.html", {**context, "course_image_url": course_image_url}),
-        "text/html",
-    )
+        email = EmailMultiAlternatives(
+            subject=fill_placeholders(welcome_email_subject(course), course),
+            body=render_to_string("emails/enrollment_verified.txt", context),
+            from_email=email_sender_service.from_email_for_course(course),
+            to=[enrollment.learner.email],
+        )
+        email.attach_alternative(
+            render_to_string("emails/enrollment_verified.html", {**context, "course_image_url": course_image_url}),
+            "text/html",
+        )
     email_sender_service.send(email=email)

@@ -10,6 +10,7 @@ from django_email_learning.services.command_models.abstract_command import (
     AbstractCommand,
 )
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.utils import mask_email
 
@@ -42,22 +43,23 @@ class SendAssignmentCommand(AbstractCommand):
             else None
         )
 
-        context = {
-            "assignment": assignment,
-            "link": self.link,
-            "unsubscribe_link": content.course.generate_unsubscribe_link(self.email),
-            "track_open_url": track_open_url,
-            **email_sender_service.organization_footer_context(content.course),
-        }
-        payload = render_to_string("emails/assignment.txt", context)
+        with language_of(content.course):
+            context = {
+                "assignment": assignment,
+                "link": self.link,
+                "unsubscribe_link": content.course.generate_unsubscribe_link(self.email),
+                "track_open_url": track_open_url,
+                **email_sender_service.organization_footer_context(content.course),
+            }
+            payload = render_to_string("emails/assignment.txt", context)
 
-        email_message = EmailMultiAlternatives(
-            subject=subject,
-            body=payload,
-            from_email=email_sender_service.from_email_for_course(content.course),
-            to=[self.email],
-        )
-        email_message.attach_alternative(render_to_string("emails/assignment.html", context), "text/html")
+            email_message = EmailMultiAlternatives(
+                subject=subject,
+                body=payload,
+                from_email=email_sender_service.from_email_for_course(content.course),
+                to=[self.email],
+            )
+            email_message.attach_alternative(render_to_string("emails/assignment.html", context), "text/html")
 
         email_sender_service.send(email_message)
         metric_service.assignment_sent(
