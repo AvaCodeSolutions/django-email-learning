@@ -1,17 +1,21 @@
 import uuid
+from typing import Any
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
-from django_email_learning.models import NewsletterSubscriber
+from django_email_learning.models import Course, Newsletter, NewsletterSubscriber
+from django_email_learning.personalised.language import LearnerLanguageMixin
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class NewsletterUnsubscribeView(View):
+class NewsletterUnsubscribeView(LearnerLanguageMixin):
+    def get_language_source(self, request: HttpRequest, **kwargs: Any) -> Course | Newsletter | None:
+        return Newsletter.objects.filter(subscribers__unsubscribe_token=kwargs["token"]).first()
+
     def get(self, request: HttpRequest, token: uuid.UUID) -> HttpResponse:
         try:
             subscriber = NewsletterSubscriber.objects.select_related("newsletter").get(unsubscribe_token=token)
@@ -46,7 +50,10 @@ class NewsletterUnsubscribeView(View):
         )
 
 
-class NewsletterConfirmSubscriptionView(View):
+class NewsletterConfirmSubscriptionView(LearnerLanguageMixin):
+    def get_language_source(self, request: HttpRequest, **kwargs: Any) -> Course | Newsletter | None:
+        return Newsletter.objects.filter(subscribers__confirm_token=kwargs["token"]).first()
+
     def get(self, request: HttpRequest, token: uuid.UUID) -> HttpResponse:
         try:
             subscriber = NewsletterSubscriber.objects.select_related("newsletter").get(confirm_token=token)

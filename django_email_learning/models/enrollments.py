@@ -10,10 +10,11 @@ from django.db import models, transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext as _
 
 from django_email_learning.services import content_sequence_service, jwt_service
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.utils import get_private_file_storage, resolve_private_or_public_file_url
 
@@ -243,23 +244,24 @@ class Enrollment(models.Model):
         certificate_path = reverse("django_email_learning:personalised:certificate_form")
         link = f"{settings.DJANGO_EMAIL_LEARNING['SITE_BASE_URL']}{certificate_path}?token={token}"
 
-        subject = _("Finalize your Certificate")
+        with language_of(self.course):
+            subject = _("Finalize your Certificate")
 
-        context = {
-            "course_title": self.course.title,
-            "organization_name": self.course.organization.name,
-            "link": link,
-            **email_sender_service.organization_footer_context(self.course),
-        }
-        payload = render_to_string("emails/certificate_form.txt", context)
+            context = {
+                "course_title": self.course.title,
+                "organization_name": self.course.organization.name,
+                "link": link,
+                **email_sender_service.organization_footer_context(self.course),
+            }
+            payload = render_to_string("emails/certificate_form.txt", context)
 
-        email_message = EmailMultiAlternatives(
-            subject=subject,
-            body=payload,
-            from_email=email_sender_service.from_email_for_course(self.course),
-            to=[self.learner.email],
-        )
-        email_message.attach_alternative(render_to_string("emails/certificate_form.html", context), "text/html")
+            email_message = EmailMultiAlternatives(
+                subject=subject,
+                body=payload,
+                from_email=email_sender_service.from_email_for_course(self.course),
+                to=[self.learner.email],
+            )
+            email_message.attach_alternative(render_to_string("emails/certificate_form.html", context), "text/html")
 
         email_sender_service.send(email_message)
         logger.info(f"Certificate form email sent for enrollment ID {self.id}")

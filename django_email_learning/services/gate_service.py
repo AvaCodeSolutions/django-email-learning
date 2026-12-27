@@ -44,6 +44,7 @@ from django_email_learning.models import (
 )
 from django_email_learning.services.command_models.send_gate_command import SendGateCommand, SendGateUnlockedCommand
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.utils import mask_email
 
@@ -235,18 +236,19 @@ def _send_unlocked_message_on_commit(course_content: CourseContent, enrollment: 
 
 def _send_expired_email(enrollment: Enrollment, gate: Gate) -> None:
     course = enrollment.course
-    context = {
-        "gate_title": gate.title,
-        "timeout_days": gate.timeout_days,
-        "course_title": course.title,
-        "organization_name": course.organization.name,
-        **email_sender_service.organization_footer_context(course),
-    }
-    email_message = EmailMultiAlternatives(
-        subject=_("Your enrollment in %(course_title)s has ended") % {"course_title": course.title},
-        body=render_to_string("emails/gate_expired.txt", context),
-        from_email=email_sender_service.from_email_for_course(course),
-        to=[enrollment.learner.email],
-    )
-    email_message.attach_alternative(render_to_string("emails/gate_expired.html", context), "text/html")
+    with language_of(course):
+        context = {
+            "gate_title": gate.title,
+            "timeout_days": gate.timeout_days,
+            "course_title": course.title,
+            "organization_name": course.organization.name,
+            **email_sender_service.organization_footer_context(course),
+        }
+        email_message = EmailMultiAlternatives(
+            subject=_("Your enrollment in %(course_title)s has ended") % {"course_title": course.title},
+            body=render_to_string("emails/gate_expired.txt", context),
+            from_email=email_sender_service.from_email_for_course(course),
+            to=[enrollment.learner.email],
+        )
+        email_message.attach_alternative(render_to_string("emails/gate_expired.html", context), "text/html")
     email_sender_service.send(email_message)

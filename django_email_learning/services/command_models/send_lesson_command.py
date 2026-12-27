@@ -15,6 +15,7 @@ from django_email_learning.services.command_models.abstract_command import (
 )
 from django_email_learning.services.email_buttons import link_variables, render_as_text, render_buttons
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import MetricsService
 from django_email_learning.services.utils import mask_email
 
@@ -71,28 +72,31 @@ class SendLessonCommand(AbstractCommand):
         )
 
         button_values = link_variables(enrollment_id=enrollment.id if enrollment else None, email=self.email)
-        context = {
-            "lesson": lesson,
-            "lesson_content": render_buttons(lesson.content, button_values, content.course.organization.brand_color),
-            "lesson_text": render_as_text(lesson.content, button_values),
-            "unsubscribe_link": content.course.generate_unsubscribe_link(self.email),
-            "progress": progress,
-            "next_content": next_content,
-            "course_slug": content.course.slug,
-            "support_imap_interface": content.course.imap_connection is not None,
-            "imap_email_address": content.course.imap_connection.email if content.course.imap_connection else None,
-            "track_open_url": track_open_url,
-            **email_sender_service.organization_footer_context(content.course),
-        }
-        payload = render_to_string("emails/lesson.txt", context)
+        with language_of(content.course):
+            context = {
+                "lesson": lesson,
+                "lesson_content": render_buttons(
+                    lesson.content, button_values, content.course.organization.brand_color
+                ),
+                "lesson_text": render_as_text(lesson.content, button_values),
+                "unsubscribe_link": content.course.generate_unsubscribe_link(self.email),
+                "progress": progress,
+                "next_content": next_content,
+                "course_slug": content.course.slug,
+                "support_imap_interface": content.course.imap_connection is not None,
+                "imap_email_address": content.course.imap_connection.email if content.course.imap_connection else None,
+                "track_open_url": track_open_url,
+                **email_sender_service.organization_footer_context(content.course),
+            }
+            payload = render_to_string("emails/lesson.txt", context)
 
-        email_message = EmailMultiAlternatives(
-            subject=subject,
-            body=payload,
-            from_email=email_sender_service.from_email_for_course(content.course),
-            to=[self.email],
-        )
-        email_message.attach_alternative(render_to_string("emails/lesson.html", context), "text/html")
+            email_message = EmailMultiAlternatives(
+                subject=subject,
+                body=payload,
+                from_email=email_sender_service.from_email_for_course(content.course),
+                to=[self.email],
+            )
+            email_message.attach_alternative(render_to_string("emails/lesson.html", context), "text/html")
 
         email_sender_service.send(email_message)
         metric_service.lesson_sent(

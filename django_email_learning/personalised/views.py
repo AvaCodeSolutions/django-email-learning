@@ -1,14 +1,17 @@
 import io
 import logging
 import uuid
+from datetime import datetime
+from typing import Any
 
 import qrcode
 from django.conf import settings
 from django.core.files.storage import default_storage
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.formats import date_format
 from django.utils.translation import get_language, get_language_info, gettext as _
 from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -17,10 +20,13 @@ from django.views.generic.base import TemplateResponseMixin
 from django_email_learning.models import (
     Certificate,
     ContentDelivery,
+    Course,
     Enrollment,
     EnrollmentStatus,
+    Newsletter,
     Organization,
 )
+from django_email_learning.personalised.language import LearnerLanguageMixin
 from django_email_learning.personalised.serializers import PublicDecisionSerializer, PublicQuizSerializer
 from django_email_learning.services import jwt_service
 from django_email_learning.services.command_models.unsubscribe_command import (
@@ -60,13 +66,13 @@ def _logo_context(organization: Organization | None = None) -> dict | None:
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
-class BaseTemplateView(View, TemplateResponseMixin):
+class BaseTemplateView(LearnerLanguageMixin, TemplateResponseMixin):
     def error_response(
         self,
         message: str,
         exception: Exception | None,
         status_code: int = 500,
-        title: str = _("Error"),
+        title: str | None = None,
         organization: Organization | None = None,
     ) -> HttpResponse:
         error_ref = uuid.uuid4().hex
@@ -88,7 +94,7 @@ class BaseTemplateView(View, TemplateResponseMixin):
                         "close_window_message": _("You can now close this window."),
                     },
                 },
-                "page_title": title,
+                "page_title": title or _("Error"),
             },
             status=status_code,
         )
@@ -232,7 +238,8 @@ class AssignmentPublicView(BaseTemplateView):
                                 "error": _("Error"),
                                 "close_window_message": _("You can now close this window!"),
                             },
-                        },
+                        }
+                        | self.get_app_context(),
                         "page_title": _("Invalid Assignment"),
                     }
                 )
@@ -415,7 +422,8 @@ class QuizPublicView(BaseTemplateView):
                             "localeMessages": {
                                 "error": _("Error"),
                             },
-                        },
+                        }
+                        | self.get_app_context(),
                         "page_title": _("Quiz Link Expired"),
                     },
                     status=410,
@@ -637,8 +645,25 @@ class UnsubscribeView(BaseTemplateView):
         return response
 
 
+def _issue_date(issued_at: datetime) -> str:
+    if (get_language() or "en").startswith("en"):
+        return date_format(issued_at, "F d, Y")
+    return date_format(issued_at, "DATE_FORMAT")
+
+
 class CertificateView(BaseTemplateView):
     template_name = "personalised/certificate.html"
+
+    def get_language_source(self, request: HttpRequest, **kwargs: Any) -> Course | Newsletter | None:
+        id_parts = kwargs.get("certificate_number", "").split("-")
+        if len(id_parts) != 4 or not id_parts[2].isdecimal():
+            return None
+        certificate = (
+            Certificate.objects.select_related("enrollment__course")
+            .filter(id=id_parts[2], random_suffix=id_parts[3])
+            .first()
+        )
+        return certificate.enrollment.course if certificate else None
 
     def get(self, request, *args, **kwargs) -> HttpResponse:  # type: ignore[no-untyped-def]
         certificate_number = kwargs.get("certificate_number")
@@ -697,7 +722,7 @@ class CertificateView(BaseTemplateView):
                 "appContext": {
                     "name": certificate.name_on_certificate,
                     "courseTitle": certificate.enrollment.course.title,
-                    "issueDate": certificate.issued_at.strftime("%B %d, %Y"),
+                    "issueDate": _issue_date(certificate.issued_at),
                     "certificateNumber": certificate_number,
                     "customFields": certificate.custom_fields or [],
                     "organizationName": certificate.enrollment.course.organization.name,
