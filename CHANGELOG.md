@@ -6,6 +6,39 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.34.0] - 2026-12-27
+
+### Changed
+
+- **Learners are written to in the language of their course**: Course emails, and the pages learners open from them, now use the language set on the course, including text direction and date formats. Newsletter emails and their confirm and unsubscribe pages use the language of the newsletter. Before, they used whatever language was active, such as the site's default or that of the staff member who triggered the email.
+
+  **Check your courses and newsletters before upgrading if your site is not in English.** Their language is English unless someone changed it, so any where it was never set will switch to English. To list them, run this in `python manage.py shell`:
+
+  ```python
+  from django_email_learning.models import Course, Newsletter
+
+  for model in (Course, Newsletter):
+      for item in model.objects.filter(language="en"):
+          print(model.__name__, item.id, item.title)
+  ```
+
+  A language is only used if it is in your `LANGUAGES` setting and your project has a translation of this library for it. Otherwise emails use `LANGUAGE_CODE`, and pages keep the visitor's language.
+- **Certificate dates follow the course's language**: For example, "5. März 2026" on the certificate of a German course. English certificates look the same.
+- **More text can be translated**: If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `To unsubscribe, visit: %(url)s`
+  - `quiz`, `assignment` and `decision`, used in the email about a missed deadline
+  - `You have failed the quiz with score {score}. Please review the material and try again.`
+  - `Invalid token`
+  - `Token is expired`
+  - `The content delivery associated with this token does not exist.`
+  - `The enrollment associated with this token does not exist.`
+  - `The enrollment is not completed. Certificate cannot be issued.`
+  - `Assignment submission is not valid anymore`
+  - `No assignment associated with this link`
+  - `Quiz is not valid anymore`
+  - `No quiz associated with this link`
+- **Error messages for learners' submissions can be translated**: The `error` text returned when a learner submits a quiz, an assignment, a file or a certificate name may now be in the course's language. If your own code compares that text, use the HTTP status instead.
+
 ## [7.33.0] - 2026-12-27
 
 ### Added
