@@ -25,6 +25,7 @@ from django_email_learning.models import (
     CourseContent,
     DecisionPoint,
     DeliverySchedule,
+    DeliveryStatus,
     EnrollmentStatus,
     Gate,
     Lesson,
@@ -204,7 +205,9 @@ def _send_gate_expired(enrollment):
 
 
 def _send_deactivation(enrollment):
-    _content, delivery, _schedule = _quiz(enrollment)
+    _content, delivery, schedule = _quiz(enrollment)
+    schedule.status = DeliveryStatus.DELIVERED
+    schedule.save()
     ContentDelivery.objects.filter(id=delivery.id).update(valid_until=timezone.now() - timedelta(days=1))
     DeactivateInactiveEnrollmentsJob().run()
 

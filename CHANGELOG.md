@@ -6,6 +6,25 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [Unreleased]
+
+### Changed
+
+- **Non-blocking quizzes no longer expire**: Learners can take them at any time, also after they complete the course. This includes quizzes that were already sent. The deadline now only decides when the course continues if the learner has not answered. Blocking quizzes, assignments and decisions still close at their deadline.
+- **Emails about non-blocking quizzes say that the quiz is optional**: They also say when the course continues, instead of asking for an answer within a number of days. If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `This quiz is optional, and you can take it at any time.`
+  - `Your course continues after you answer, or after {{ days }} day if you do not.` and its plural (`%(days)s` in the catalog)
+  - `Your course continues after you answer.`
+  - `If you do not answer, your course continues after {{ date }}.` (`%(date)s` in the catalog)
+  - `Reminder: Quiz '{quiz_title}' is waiting for you`
+
+### Fixed
+
+- **Deadlines ended too early**: The deadline and the reminder of a quiz, assignment or decision counted from when it was scheduled, before its waiting period. A learner could be deactivated, or sent the next content, before the time stated in the email. They now count from when the content is sent.
+- **A late quiz answer sent the next content twice**: Answering a non-blocking quiz after the course had continued scheduled the next content again.
+- **Learners could be deactivated over content they had already passed by**: A blocking quiz or assignment that was unpublished before it was sent kept its deadline, although the course had moved on.
+- **The plain text quiz email did not state the deadline**.
+
 ## [7.34.0] - 2026-12-27
 
 ### Changed

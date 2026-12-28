@@ -89,6 +89,28 @@ class ContentDelivery(models.Model):
             return delivery
         return None
 
+    def has_moved_on(self) -> bool:
+        """Whether the learner was already sent on to content after this one.
+
+        Deliveries are created one step at a time, so any newer one means the course has
+        continued. Content is not compared, because the course may have been edited since.
+        """
+        return ContentDelivery.objects.filter(enrollment_id=self.enrollment_id, id__gt=self.id).exists()
+
+    def restart_deadline(self) -> None:
+        """Count the deadline and the reminder from now, when the content is being sent.
+
+        They are first set when the delivery is created, which is before the waiting period.
+        """
+        if self.has_moved_on():
+            return
+        self.valid_until = self.calculate_valid_until()
+        self.remind_at = self.calculate_remind_at()
+        if self.remind_at:
+            self.reminder_state = self.ReminderStatus.PENDING
+            self.reminder_count = 0
+        self.save()
+
     def repeat_delivery_in_days(self, days: int) -> bool:
         """
         Schedules a repeat delivery of the current content after a specified number of days.

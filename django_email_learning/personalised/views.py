@@ -28,7 +28,7 @@ from django_email_learning.models import (
 )
 from django_email_learning.personalised.language import LearnerLanguageMixin
 from django_email_learning.personalised.serializers import PublicDecisionSerializer, PublicQuizSerializer
-from django_email_learning.services import jwt_service
+from django_email_learning.services import jwt_service, quiz_link_service
 from django_email_learning.services.command_models.unsubscribe_command import (
     UnsubscribeCommand,
 )
@@ -99,6 +99,9 @@ class BaseTemplateView(LearnerLanguageMixin, TemplateResponseMixin):
             status=status_code,
         )
 
+    def decode_token(self, token: str) -> dict:
+        return jwt_service.decode_jwt(token=token)
+
     def get_decoded_token(self, request, token_source: str = "GET") -> dict | HttpResponse:  # type: ignore[no-untyped-def]
         token_data = request.GET if token_source == "GET" else request.POST
         try:
@@ -111,7 +114,7 @@ class BaseTemplateView(LearnerLanguageMixin, TemplateResponseMixin):
                 title=_("Invalid Link"),
             )
         try:
-            return jwt_service.decode_jwt(token=token)
+            return self.decode_token(token)
         except jwt_service.InvalidTokenException as e:
             return self.error_response(
                 message=_("The link is not valid."),
@@ -330,6 +333,9 @@ class DecisionPublicView(BaseTemplateView):
 class QuizPublicView(BaseTemplateView):
     template_name = "personalised/quiz_public.html"
 
+    def decode_token(self, token: str) -> dict:
+        return quiz_link_service.decode_quiz_token(token)
+
     def get(self, request, *args, **kwargs) -> HttpResponse:  # type: ignore[no-untyped-def]
         token_and_decoded = self.get_token_and_decoded_token(request)
         if isinstance(token_and_decoded, HttpResponse):
@@ -343,7 +349,7 @@ class QuizPublicView(BaseTemplateView):
                 hash_value=decoded_token["delivery_hash"],
             )
             enrollment = delivery.enrollment
-            if enrollment.status != EnrollmentStatus.ACTIVE:
+            if not quiz_link_service.is_open(delivery):
                 return self.error_response(
                     message=_("This quiz is no longer valid."),
                     exception=ValueError("Enrollment is not active"),

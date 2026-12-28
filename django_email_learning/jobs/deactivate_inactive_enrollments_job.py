@@ -1,6 +1,7 @@
 import logging
 
 from django.core.mail import EmailMultiAlternatives
+from django.db.models import Exists, OuterRef
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -10,6 +11,8 @@ from django_email_learning.models import (
     ContentDelivery,
     CourseContentType,
     DeactivationReason,
+    DeliverySchedule,
+    DeliveryStatus,
     EnrollmentStatus,
     JobExecution,
     JobName,
@@ -44,6 +47,14 @@ class DeactivateInactiveEnrollmentsJob:
         deliveries = ContentDelivery.objects.filter(
             valid_until__lt=timezone.now(),
             enrollment__status=EnrollmentStatus.ACTIVE,
+        ).exclude(
+            # Not sent yet, so its deadline has not started.
+            Exists(
+                DeliverySchedule.objects.filter(
+                    delivery=OuterRef("pk"),
+                    status__in=[DeliveryStatus.SCHEDULED, DeliveryStatus.PROCESSING],
+                )
+            )
         )
 
         for delivery in deliveries:
@@ -53,6 +64,12 @@ class DeactivateInactiveEnrollmentsJob:
             if delivery.course_content.gate:
                 # A gate's timeout has its own outcome and its own email.
                 gate_service.expire_gate(delivery)
+                continue
+
+            if delivery.has_moved_on():
+                # Nothing is waiting for this answer any more.
+                delivery.valid_until = None
+                delivery.save()
                 continue
 
             if not delivery.course_content.is_blocking:
