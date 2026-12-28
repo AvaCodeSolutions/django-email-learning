@@ -6,7 +6,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
-## [Unreleased]
+## [7.35.0] - 2026-12-28
+
+### Fixed
+
+- **Deadlines ended too early**: The deadline and the reminder of a quiz, assignment or decision counted from when it was scheduled, before its waiting period. A learner could be deactivated, or sent the next content, before the time stated in the email. They now count from when the content is sent.
+- **A late quiz answer sent the next content twice**: Answering a non-blocking quiz after the course had continued scheduled the next content again.
+- **Learners could be deactivated over content they had already passed by**: A blocking quiz or assignment that was unpublished before it was sent kept its deadline, although the course had moved on.
+- **The plain text quiz email did not state the deadline**.
 
 ### Changed
 
@@ -17,13 +24,7 @@ Changes prior to v1.0.0 are available in the [git history](https://github.com/Av
   - `Your course continues after you answer.`
   - `If you do not answer, your course continues after {{ date }}.` (`%(date)s` in the catalog)
   - `Reminder: Quiz '{quiz_title}' is waiting for you`
-
-### Fixed
-
-- **Deadlines ended too early**: The deadline and the reminder of a quiz, assignment or decision counted from when it was scheduled, before its waiting period. A learner could be deactivated, or sent the next content, before the time stated in the email. They now count from when the content is sent.
-- **A late quiz answer sent the next content twice**: Answering a non-blocking quiz after the course had continued scheduled the next content again.
-- **Learners could be deactivated over content they had already passed by**: A blocking quiz or assignment that was unpublished before it was sent kept its deadline, although the course had moved on.
-- **The plain text quiz email did not state the deadline**.
+- **Development tools updated**: ruff 0.16.6 → 0.17.8 and globals 17.15.0 → 17.15.1. The frontend is now developed and tested with Node 26. None of this reaches the published package's dependencies.
 
 ## [7.34.0] - 2026-12-27
 
