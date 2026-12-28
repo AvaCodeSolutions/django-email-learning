@@ -33,7 +33,7 @@ from django_email_learning.personalised.api.serializers import (
     QuizSubmissionRequest,
 )
 from django_email_learning.personalised.language import LearnerLanguageMixin
-from django_email_learning.services import jwt_service, quiz_analytics_service
+from django_email_learning.services import jwt_service, quiz_analytics_service, quiz_link_service
 from django_email_learning.services.email_sender_service import email_sender_service
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.sanitize import strip_html
@@ -253,7 +253,7 @@ class QuizSubmissionView(LearnerLanguageMixin):
         response_map = {response.id: response.answers for response in answers}
 
         try:
-            decoded = jwt_service.decode_jwt(token=token)
+            decoded = quiz_link_service.decode_quiz_token(token)
         except jwt_service.InvalidTokenException as jde:
             error_reference = uuid.uuid4()
             logger.warning(f"Invalid token error: {str(jde)} (error_id: {error_reference})")
@@ -275,7 +275,7 @@ class QuizSubmissionView(LearnerLanguageMixin):
             )
 
         enrollment = delivery.enrollment
-        if enrollment.status != EnrollmentStatus.ACTIVE:
+        if not quiz_link_service.is_open(delivery):
             return None, JsonResponse({"error": _("Quiz is not valid anymore")}, status=400)
 
         quiz = delivery.course_content.quiz
@@ -327,7 +327,9 @@ class QuizSubmissionView(LearnerLanguageMixin):
                 if QuizSubmission.objects.filter(delivery=delivery).count() >= 10:
                     delivery.update_hash()  # Invalidate the quiz link after 10 attempts to prevent abuse
 
-            if (quiz.is_blocking and passed) or QuizSubmission.objects.filter(delivery=delivery).count() == 1:
+            if cls._may_continue(delivery) and (
+                quiz.is_blocking or QuizSubmission.objects.filter(delivery=delivery).count() == 1
+            ):
                 new_delivery = delivery.schedule_next_delivery()
 
                 if not new_delivery:
@@ -421,6 +423,11 @@ class QuizSubmissionView(LearnerLanguageMixin):
             None,
         )
 
+    @staticmethod
+    def _may_continue(delivery: ContentDelivery) -> bool:
+        """False for a late answer: the course has already continued, or is completed."""
+        return delivery.enrollment.status == EnrollmentStatus.ACTIVE and not delivery.has_moved_on()
+
     @classmethod
     def _route_after_quiz(cls, delivery, enrollment, score: int, passed: bool) -> str:  # type: ignore[no-untyped-def]
         """Send the learner wherever this quiz's routing rules point, and report it.
@@ -435,7 +442,7 @@ class QuizSubmissionView(LearnerLanguageMixin):
         delivery.save()
         delivery.update_hash()
 
-        if QuizSubmission.objects.filter(delivery=delivery).count() == 1:
+        if cls._may_continue(delivery) and QuizSubmission.objects.filter(delivery=delivery).count() == 1:
             new_delivery = delivery.schedule_next_delivery(outcome=QuizOutcome(score=score, passed=passed))
             if not new_delivery:
                 enrollment.graduate()

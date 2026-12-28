@@ -83,6 +83,9 @@ This command:
 
 - Finds enrollments that have missed their quiz/assignment deadlines
 - Deactivates those enrollments automatically
+- For content that does not block progress, sends the learner on to the next content instead
+
+A deadline counts from when the content is sent, so content that is still waiting to be sent is skipped.
 
 
 deliver_contents Command

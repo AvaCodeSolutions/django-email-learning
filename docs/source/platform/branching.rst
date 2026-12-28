@@ -151,7 +151,8 @@ Rules route a learner by a *result*: the first submission of a quiz, or the answ
 point. Without one, the rules are ignored and the learner continues on their current path:
 
 - **When a deadline passes without a result.** The content's usual deadline behaviour applies, and
-  the learner is not routed.
+  the learner is not routed. A non-blocking quiz can still be answered later, but a late answer does
+  not route the learner either.
 - **When the content is unpublished.** Unpublished content is never sent, so it never produces a
   result and its rules route no one. Learners move straight on to the next content.
 

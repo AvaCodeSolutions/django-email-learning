@@ -6,7 +6,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from django_email_learning.models import CourseContent
-from django_email_learning.services import jwt_service
+from django_email_learning.services import content_sequence_service, jwt_service
 from django_email_learning.services.command_models.abstract_command import (
     AbstractCommand,
 )
@@ -54,6 +54,8 @@ class SendQuizCommand(AbstractCommand):
         with language_of(content.course):
             context = {
                 "quiz": quiz,
+                "is_optional": not quiz.is_blocking,
+                "course_continues": content_sequence_service.next_content(content) is not None,
                 "link": self.link,
                 "amp_action_url": (
                     f"{conf['SITE_BASE_URL']}{reverse('django_email_learning:api_personalised:quiz_amp_submission')}"

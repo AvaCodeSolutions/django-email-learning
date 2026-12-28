@@ -3,7 +3,7 @@
 
 {% translate "Dear Learner," %}
 
-{% translate "Your quiz is now available for completion." %}{% if deadline_days > 0 %}{% blocktranslate with deadline_days=quiz.deadline_days %} You have {{ deadline_days }} days from today to submit your responses.{% endblocktranslate %}{% endif %}
+{% translate "Your quiz is now available for completion." %}{% if is_optional %} {% translate "This quiz is optional, and you can take it at any time." %}{% if course_continues and quiz.deadline_days > 0 %} {% blocktranslate count days=quiz.deadline_days %}Your course continues after you answer, or after {{ days }} day if you do not.{% plural %}Your course continues after you answer, or after {{ days }} days if you do not.{% endblocktranslate %}{% elif course_continues %} {% translate "Your course continues after you answer." %}{% endif %}{% elif quiz.deadline_days > 0 %}{% blocktranslate with deadline_days=quiz.deadline_days %} You have {{ deadline_days }} days from today to submit your responses.{% endblocktranslate %}{% endif %}
 
 {% if quiz.is_blocking %}{% blocktranslate with score=quiz.required_score %}To successfully pass this quiz, you must achieve a minimum score of {{ score }}.{% endblocktranslate %}{% endif %}
 

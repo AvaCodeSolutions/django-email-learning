@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from pydantic import ConfigDict
 
 from django_email_learning.models import DeliverySchedule
+from django_email_learning.services import content_sequence_service
 from django_email_learning.services.command_models.abstract_command import (
     AbstractCommand,
 )
@@ -35,9 +36,15 @@ class SendQuizReminderCommand(AbstractCommand):
         quiz = content.quiz
 
         with language_of(content.course):
-            subject = _("Reminder: Quiz '{quiz_title}' is due soon").format(quiz_title=quiz.title)
+            subject = (
+                _("Reminder: Quiz '{quiz_title}' is due soon")
+                if quiz.is_blocking
+                else _("Reminder: Quiz '{quiz_title}' is waiting for you")
+            ).format(quiz_title=quiz.title)
             context = {
                 "quiz": quiz,
+                "is_optional": not quiz.is_blocking,
+                "course_continues": content_sequence_service.next_content(content) is not None,
                 "link": self.delivery_schedule.link,
                 "unsubscribe_link": content.course.generate_unsubscribe_link(email),
                 "deadline_time": self.delivery_schedule.delivery.valid_until,

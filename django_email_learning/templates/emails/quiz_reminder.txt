@@ -4,7 +4,7 @@
 
 {% translate "Hello there," %}
 
-{% translate "This is a reminder to complete your quiz." %}{% if deadline_time %}{% blocktranslate with deadline=deadline_time|timezone:"UTC"|date:"Y-m-d H:i e" %}The quiz link is valid until {{ deadline }}.{% endblocktranslate %}{% endif %}
+{% translate "This is a reminder to complete your quiz." %}{% if is_optional %} {% translate "This quiz is optional, and you can take it at any time." %}{% if course_continues and deadline_time %} {% blocktranslate with date=deadline_time|timezone:"UTC"|date:"Y-m-d H:i e" %}If you do not answer, your course continues after {{ date }}.{% endblocktranslate %}{% endif %}{% elif deadline_time %} {% blocktranslate with deadline=deadline_time|timezone:"UTC"|date:"Y-m-d H:i e" %}The quiz link is valid until {{ deadline }}.{% endblocktranslate %}{% endif %}
 
 {% if quiz.is_blocking %}{% blocktranslate with score=quiz.required_score %}To successfully pass this quiz, you must achieve a minimum score of {{ score }}.{% endblocktranslate %}
 
