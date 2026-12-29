@@ -216,6 +216,12 @@ class AssignmentPublicView(BaseTemplateView):
                         "localeMessages": {
                             "text_submission_label": _("Your Answer"),
                             "file_submission_label": _("Upload Your File"),
+                            "text_submission_required": _("Text submission is required."),
+                            "file_submission_required": _("File submission is required."),
+                            "upload_before_submit": _("Upload your file first, then submit the form."),
+                            "remove_file": _("Remove File"),
+                            "uploading": _("Uploading..."),
+                            "file_upload_error": _("File upload failed."),
                             "submission_success": _("Your assignment has been submitted successfully!"),
                             "submission_error": _(
                                 "An error occurred while submitting your assignment. Please try again later."

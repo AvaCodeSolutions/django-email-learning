@@ -27,6 +27,8 @@ const FileUpload = ({
     direction = 'ltr',
     uploadLabel = 'Upload File',
     removeLabel = 'Remove File',
+    uploadingLabel = 'Uploading...',
+    uploadErrorMessage = 'File upload failed.',
     helperText = '',
     onUploadSuccess,
     onUploadError,
@@ -59,7 +61,7 @@ const FileUpload = ({
             .then(async (response) => {
                 const data = await response.json();
                 if (!response.ok) {
-                    throw new Error(data.error || 'File upload failed.');
+                    throw new Error(data.error || uploadErrorMessage);
                 }
                 return data;
             })
@@ -70,7 +72,7 @@ const FileUpload = ({
                 }
             })
             .catch((error) => {
-                setUploadError(error.message || 'File upload failed.');
+                setUploadError(error.message || uploadErrorMessage);
                 if (onUploadError) {
                     onUploadError(error);
                 }
@@ -114,7 +116,7 @@ const FileUpload = ({
                 }}
                 dir={direction}
             >
-                {isUploading ? 'Uploading...' : uploadLabel}
+                {isUploading ? uploadingLabel : uploadLabel}
                 <VisuallyHiddenInput
                     ref={inputRef}
                     type="file"

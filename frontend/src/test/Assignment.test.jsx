@@ -81,6 +81,36 @@ describe('Assignment', () => {
         expect(fileLabels.length).toBeGreaterThan(0);
     });
 
+    it('passes the translated texts to the file upload', async () => {
+        let finishUpload;
+        global.fetch.mockReturnValue(new Promise((resolve) => { finishUpload = resolve; }));
+        const ctx = {
+            ...defaultAppContext,
+            assignment: {
+                ...sampleAssignment,
+                requires_text_submission: false,
+                requires_file_submission: true,
+            },
+            localeMessages: {
+                ...sampleLocaleMessages,
+                upload_before_submit: 'Erst hochladen',
+                uploading: 'Wird hochgeladen',
+                file_upload_error: 'Fehlgeschlagen',
+            },
+        };
+        const { container } = renderWithProviders(<Assignment />, { appContext: ctx });
+        expect(screen.getByText('Erst hochladen')).toBeInTheDocument();
+
+        fireEvent.change(container.querySelector('input[type="file"]'), {
+            target: { files: [new File(['x'], 'doc.pdf', { type: 'application/pdf' })] },
+        });
+        expect(screen.getByText('Wird hochgeladen')).toBeInTheDocument();
+
+        finishUpload({ ok: false, json: () => Promise.resolve({}) });
+        // Shown by the page and by the upload field.
+        await waitFor(() => expect(screen.getAllByText('Fehlgeschlagen')).toHaveLength(2));
+    });
+
     it('renders the submit button', () => {
         renderWithProviders(<Assignment />, { appContext: defaultAppContext });
         expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();

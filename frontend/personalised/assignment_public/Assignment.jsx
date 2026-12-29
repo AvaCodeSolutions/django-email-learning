@@ -163,6 +163,11 @@ const Assignment = () => {
 												'Upload Your File'
 											}
 											removeLabel={localeMessages.remove_file || 'Remove File'}
+											uploadingLabel={localeMessages.uploading || 'Uploading...'}
+											uploadErrorMessage={
+												localeMessages.file_upload_error ||
+												'File upload failed.'
+											}
 											helperText={
 												localeMessages.upload_before_submit ||
 												'Upload your file first, then submit the form.'
