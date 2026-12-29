@@ -6,6 +6,18 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [Unreleased]
+
+### Fixed
+
+- **The assignment page showed some text in English on translated courses**: The errors for a missing answer or file, the hint under the upload button, the text shown while a file uploads or when the upload fails, and the button to remove a file can now be translated. If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `Text submission is required.`
+  - `File submission is required.`
+  - `Upload your file first, then submit the form.`
+  - `Remove File`
+  - `Uploading...`
+  - `File upload failed.`
+
 ## [7.35.0] - 2026-12-28
 
 ### Fixed
