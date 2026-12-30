@@ -363,7 +363,8 @@ class EnrollmentResponse(BaseModel):
                                 ),
                             )
                         )
-                    submission = delivery.assignment_submission  # type: ignore[attr-defined]
+                    # Raises DoesNotExist, an AttributeError, until the learner submits.
+                    submission = getattr(delivery, "assignment_submission", None)
                     if submission:
                         events.append(
                             Event(
@@ -387,7 +388,11 @@ class EnrollmentResponse(BaseModel):
                                         assignment_id=delivery.course_content.assignment.id,  # type: ignore[union-attr]
                                         assignment_title=delivery.course_content.assignment.title,  # type: ignore[union-attr]
                                         review_result=ReviewResult(submission.status),  # type: ignore[union-attr]
-                                        reviewed_by=submission.reviewer.display_name,  # type: ignore[union-attr, arg-type]
+                                        reviewed_by=(
+                                            submission.reviewer.display_name or submission.reviewer.user.email
+                                            if submission.reviewer
+                                            else "-"
+                                        ),
                                     ),
                                 )
                             )

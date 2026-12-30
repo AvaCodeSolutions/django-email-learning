@@ -1,15 +1,13 @@
 import re
-from datetime import datetime, timedelta
 from typing import Optional
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from django_email_learning.services import jwt_service
 from django_email_learning.services.utils import (
     PRIVATE_FILE_STORAGE,
+    build_private_file_url,
     get_private_file_storage,
     mask_email,
 )
@@ -136,14 +134,11 @@ class AssignmentSubmission(models.Model):
 
     def private_file_url(self) -> Optional[str]:
         if self.file_submission:
-            org_id = self.delivery.enrollment.course.organization.id
-            payload = {
-                "org_id": org_id,
-                "file_path": self.file_submission.path,
-            }
-            token = jwt_service.generate_jwt(payload=payload, exp=datetime.now() + timedelta(hours=3))
-            url = reverse("django_email_learning:platform:private_file_view") + f"?token={token}"
-            return url
+            # The name, not the path: only local storage has paths.
+            return build_private_file_url(
+                organization_id=self.delivery.enrollment.course.organization.id,
+                file_path=str(self.file_submission.name),
+            )
         return None
 
     @property
