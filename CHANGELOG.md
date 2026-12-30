@@ -6,6 +6,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [Unreleased]
+
+### Fixed
+
+- **A submitted file could not be reviewed with cloud storage**: Opening a submission with a file failed with a server error when private files are kept in storage without local paths, such as Google Cloud Storage or S3.
+- **The learner's progress page failed for some assignments**: It returned a server error when an assignment was sent but not submitted yet, or when the reviewer had no display name or is no longer a member of the organization. It now shows the reviewer's email address when there is no display name.
+
 ## [7.35.1] - 2026-12-29
 
 ### Fixed

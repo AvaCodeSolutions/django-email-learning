@@ -1,4 +1,6 @@
 import pytest
+from django.core.files.base import ContentFile
+from django.core.files.storage import Storage
 from django.urls import reverse
 
 from django_email_learning.models import (
@@ -14,6 +16,23 @@ from django_email_learning.models import (
     Organization,
     OrganizationUser,
 )
+
+
+class StorageWithoutLocalPaths(Storage):
+    """Like a cloud storage backend: path() is not implemented."""
+
+    def __init__(self):
+        self.files = {}
+
+    def _open(self, name, mode="rb"):
+        return ContentFile(self.files[name], name=name)
+
+    def _save(self, name, content):
+        self.files[name] = content.read()
+        return name
+
+    def exists(self, name):
+        return name in self.files
 
 
 def get_url(organization_id: int, course_id: int, submission_id: int) -> str:
@@ -195,3 +214,28 @@ def test_assignment_submission_detail_view_includes_feedbacks(
     feedbacks = response.json()["feedbacks"]
     assert len(feedbacks) == 1
     assert feedbacks[0]["provided_by"]["display_name"] == provider.display_name
+
+
+def test_assignment_submission_detail_view_file_opens_from_storage_without_local_paths(
+    org_admin_client, submission, course_assignment_content, monkeypatch
+):
+    storage = StorageWithoutLocalPaths()
+    monkeypatch.setattr(AssignmentSubmission._meta.get_field("file_submission"), "storage", storage)
+    monkeypatch.setattr("django_email_learning.platform.views.misc.PRIVATE_FILE_STORAGE", storage)
+    submission.file_submission = storage.save("organizations/1/assignments/1/answer.txt", ContentFile(b"My file"))
+    submission.save()
+
+    response = org_admin_client.get(
+        get_url(
+            organization_id=course_assignment_content.course.organization_id,
+            course_id=course_assignment_content.course_id,
+            submission_id=submission.id,
+        )
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["file_name"] == "answer.txt"
+    file_response = org_admin_client.get(payload["file_submission"])
+    assert file_response.status_code == 200
+    assert b"".join(file_response.streaming_content) == b"My file"
