@@ -6,7 +6,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
-## [Unreleased]
+## [7.36.0] - 2026-12-31
 
 ### Added
 
@@ -19,6 +19,7 @@ Changes prior to v1.0.0 are available in the [git history](https://github.com/Av
   - `Timezone`
   - `Dates and times on the platform are shown in this timezone. Leave empty to use the default, TIMEZONE.`
   - `In the organization's timezone, TIMEZONE.`
+- **Development dependencies**: Updated `python-dotenv` from 1.2.4 to 1.2.5, `types-qrcode` from 8.3.0.20261218 to 8.3.0.20261226, `minimatch` from 11.0.18 to 11.0.31 and `@isaacs/nonrecursive-glob-match` from 1.1.9 to 1.1.14. The last two fix denial-of-service vulnerabilities in tools used only to develop this library, so installed packages were not affected. (GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g)
 
 ## [7.35.2] - 2026-12-30
 
