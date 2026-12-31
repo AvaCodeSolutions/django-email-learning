@@ -24,6 +24,7 @@ import BackspaceIcon from '@mui/icons-material/Backspace';
 import render, { useAppContext } from '../../src/render.jsx';
 import { lazy, Suspense } from "react";
 import apiClient from '../../src/apiClient.js';
+import { formatDateTime } from '../../src/dateTime.js';
 import { sanitizeEndpointUrl, sanitizeImageUrl } from '../../src/sanitizeUrl.js';
 import LearnerPath from './components/LearnerPath.jsx';
 
@@ -40,7 +41,7 @@ const DEFAULT_STATUS_FILTER = 'active';
 function Learners() {
 
   const [organizationId, setOrganizationId] = useState(null);
-  const { localeMessages, direction, userRole, apiBaseUrl: rawApiBaseUrl } = useAppContext();
+  const { localeMessages, direction, userRole, organizationTimezone, apiBaseUrl: rawApiBaseUrl } = useAppContext();
   const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
   const [learners, setLearners] = useState([]);
   const searcchInputRef = useRef(null);
@@ -164,7 +165,7 @@ function Learners() {
                 variant="body2"
                 color="text.secondary"
               >
-                {event.timestamp.replace('T', ' ').replace('Z', '')}
+                {formatDateTime(event.timestamp, organizationTimezone)}
               </TimelineOppositeContent>
               <TimelineSeparator>
                 <TimelineConnector />

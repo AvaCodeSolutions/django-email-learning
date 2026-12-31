@@ -309,4 +309,54 @@ describe('OrganizationForm', () => {
     expect(screen.getAllByLabelText('URL')).toHaveLength(10);
     expect(addLinkButton).toBeDisabled();
   });
+
+  describe('timezone', () => {
+    const appContext = {
+      localeMessages: {
+        ...localeMessages,
+        organization_timezone: 'Timezone',
+        organization_timezone_helper_text: 'Leave empty to use the default, TIMEZONE.',
+      },
+      timezoneChoices: ['UTC', 'America/New_York', 'Europe/Amsterdam'],
+      defaultTimezone: 'Europe/London',
+    };
+    const updateProps = { ...createProps, createMode: false, organizationId: '1', initialName: 'Acme', initialDescription: 'About Acme' };
+
+    const submit = async (user) => {
+      global.fetch.mockClear();
+      global.fetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({ id: 1 }) });
+      await user.click(screen.getByRole('button', { name: 'Update' }));
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      return JSON.parse(global.fetch.mock.calls[0][1].body);
+    };
+
+    it.each(['amst|Europe/Amsterdam', 'new york|America/New_York', 'New_York|America/New_York'])('can be searched and chosen: %s', async (example) => {
+      const [search, name] = example.split('|');
+      const user = userEvent.setup();
+      renderWithProviders(<OrganizationForm {...updateProps} />, { appContext });
+      expect(screen.getByText('Leave empty to use the default, Europe/London.')).toBeInTheDocument();
+
+      await user.type(screen.getByRole('combobox', { name: 'Timezone' }), search);
+      await user.click(screen.getByRole('option', { name }));
+
+      expect((await submit(user)).timezone).toBe(name);
+    });
+
+    it('can be cleared to use the default', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<OrganizationForm {...updateProps} initialTimezone="Europe/Amsterdam" />, { appContext });
+
+      await user.clear(screen.getByRole('combobox', { name: 'Timezone' }));
+
+      expect((await submit(user)).timezone).toBe('');
+    });
+
+    it('keeps a stored name that is not in the list', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<OrganizationForm {...updateProps} initialTimezone="US/Eastern" />, { appContext });
+
+      expect(screen.getByRole('combobox', { name: 'Timezone' })).toHaveValue('US/Eastern');
+      expect((await submit(user)).timezone).toBe('US/Eastern');
+    });
+  });
 });

@@ -11,9 +11,10 @@ import FormLabel from '@mui/material/FormLabel';
 import FormHelperText from '@mui/material/FormHelperText';
 import { useAppContext } from '../../../src/render.jsx';
 import apiClient from '../../../src/apiClient.js';
+import { fromDateTimeInputValue } from '../../../src/dateTime.js';
 import { sanitizeEndpointUrl } from '../../../src/sanitizeUrl.js';
 
-const ApiKeyForm = ({ onClose, organizationId, onCreated }) => {
+const ApiKeyForm = ({ onClose, organizationId, timezone, onCreated }) => {
     const { localeMessages, apiBaseUrl: rawApiBaseUrl, apiKeyScopes = [] } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const [name, setName] = useState('');
@@ -54,8 +55,9 @@ const ApiKeyForm = ({ onClose, organizationId, onCreated }) => {
 
         const payload = { name: name.trim(), scopes: selectedScopes };
         if (expiresAt) {
-            // The field is a date; the API takes a datetime.
-            payload.expires_at = `${expiresAt}T00:00:00Z`;
+            // The field is a date; the API takes a datetime. The key expires as that
+            // day starts for the organization.
+            payload.expires_at = fromDateTimeInputValue(`${expiresAt}T00:00`, timezone).toISOString();
         }
 
         apiClient.post(`${apiBaseUrl}/organizations/${organizationId}/api-keys/`, payload)

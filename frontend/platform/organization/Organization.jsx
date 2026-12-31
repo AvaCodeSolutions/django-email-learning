@@ -26,6 +26,7 @@ import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
 import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined';
 import { useState, useEffect } from "react";
 import apiClient from "../../src/apiClient.js";
+import { formatDateTime } from "../../src/dateTime.js";
 import { Button } from "@mui/material";
 import render, { useAppContext } from "../../src/render";
 import { sanitizeEndpointUrl, sanitizeImageUrl, sanitizeUrl } from '../../src/sanitizeUrl.js';
@@ -60,11 +61,14 @@ function Organization() {
     const [generalInfoFormKey, setGeneralInfoFormKey] = useState(0);
     const [publicUrlCopied, setPublicUrlCopied] = useState(false);
 
-    const { localeMessages, direction, userRole, isOrganizationAdmin, isPlatformAdmin, organizationLocked, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, organizationId, currentUserId, availableFeatures = [], organizationCustomTabs = [] } = useAppContext();
+    const { localeMessages, direction, userRole, isOrganizationAdmin, isPlatformAdmin, organizationLocked, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, organizationId, organizationTimezone, currentUserId, availableFeatures = [], organizationCustomTabs = [] } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
     const canManageOrganization = isPlatformAdmin || isOrganizationAdmin;
     const canEditOrganization = canManageOrganization && !organizationLocked;
+
+    // The page is loaded with the timezone, but it can be changed right here.
+    const timezone = organization?.effective_timezone ?? organizationTimezone;
 
     const newslettersEnabled = availableFeatures.includes('newsletters');
     const createNewsletterEnabled = availableFeatures.includes('create_newsletter');
@@ -282,6 +286,7 @@ function Organization() {
                                         initialIsPublic={organization.is_public}
                                         initialStatus={organization.status}
                                         initialBrandColor={organization.brand_color}
+                                        initialTimezone={organization.timezone}
                                         successCallback={(data) => {
                                             setOrganization(data);
                                             setGeneralInfoEditable(false);
@@ -473,6 +478,7 @@ function Organization() {
                                         <Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}>
                                             <ApiKeyForm
                                                 organizationId={organizationId}
+                                                timezone={timezone}
                                                 onClose={closeDialog}
                                                 onCreated={(created) => showDialog(
                                                     <Suspense fallback={<Box sx={{ p: 2 }}><LinearProgress /></Box>}>
@@ -538,8 +544,8 @@ function Organization() {
                                                                 />
                                                             </TableCell>
                                                             <TableCell>{apiKey.created_by}</TableCell>
-                                                            <TableCell>{apiKey.created_at}</TableCell>
-                                                            <TableCell>{apiKey.last_used_at || localeMessages["never_used"]}</TableCell>
+                                                            <TableCell>{formatDateTime(apiKey.created_at, timezone)}</TableCell>
+                                                            <TableCell>{formatDateTime(apiKey.last_used_at, timezone, localeMessages["never_used"])}</TableCell>
                                                             <TableCell align={direction === 'rtl' ? 'left' : 'right'}>
                                                                 {status !== 'revoked' && !organizationLocked && (
                                                                     <IconButton

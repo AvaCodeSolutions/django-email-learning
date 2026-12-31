@@ -49,6 +49,7 @@ class NewsletterDetailView(BasePlatformView):
             "sendout_subject": _("Subject"),
             "sendout_body": _("Body"),
             "sendout_scheduled_at": _("Scheduled At"),
+            "sendout_timezone_helper_text": _("In the organization's timezone, TIMEZONE."),
             "sendout_subject_required": _("Subject is required."),
             "sendout_body_required": _("Body is required."),
             "sendout_scheduled_at_required": _("Scheduled date is required."),

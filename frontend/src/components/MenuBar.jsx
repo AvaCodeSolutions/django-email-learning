@@ -26,6 +26,7 @@ import { getCookie } from '../utils.js';
 import { useTheme, useMediaQuery } from "@mui/material";
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 import { useAppContext } from '../render.jsx';
+import { formatDateTime } from '../dateTime.js';
 
 
 function OrganizationsSelect({organizations, activeOrganizationId, changeOrganizationCallback}) {
@@ -141,7 +142,7 @@ function MenuBar({activeOrganizationId, changeOrganizationCallback, showOrganiza
     const [menuOpen, setMenuOpen] = useState(false)
     const [organizations, setOrganizations] = useState([])
     const [deliverContentsJobStatus, setDeliverContentsJobStatus] = useState(null)
-    const { localeMessages, isPlatformAdmin, isOrganizationAdmin, isInstructor, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, sidebarCustomComponent, navbarCustomComponents, customLogo, helpUrl: rawHelpUrl } = useAppContext();
+    const { localeMessages, isPlatformAdmin, isOrganizationAdmin, isInstructor, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, sidebarCustomComponent, navbarCustomComponents, customLogo, organizationTimezone, helpUrl: rawHelpUrl } = useAppContext();
     const helpUrl = rawHelpUrl ? sanitizeUrl(rawHelpUrl) : null;
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
@@ -296,7 +297,7 @@ function MenuBar({activeOrganizationId, changeOrganizationCallback, showOrganiza
         const healthStatus = deliverContentsJobStatus?.job_health_status || 'healthy';
         const statusConfig = jobsStatusMap[healthStatus] || jobsStatusMap.healthy;
         const executionTime = deliverContentsJobStatus?.last_execution_started_at
-            ? new Date(deliverContentsJobStatus.last_execution_started_at).toLocaleString()
+            ? formatDateTime(deliverContentsJobStatus.last_execution_started_at, organizationTimezone)
             : null;
 
 

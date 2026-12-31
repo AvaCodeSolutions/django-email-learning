@@ -454,6 +454,63 @@ def test_update_organization_rejects_invalid_brand_color(superadmin_client):
     assert response.status_code == 400
 
 
+def test_create_organization_uses_the_default_timezone(superadmin_client, settings):
+    settings.TIME_ZONE = "Europe/London"
+    response = superadmin_client.post(
+        get_url(), data={"name": "Timezone Default Org", "description": "desc"}, content_type="application/json"
+    )
+    assert response.status_code == 201
+    assert response.json()["timezone"] == ""
+    assert response.json()["effective_timezone"] == "Europe/London"
+
+
+def test_create_organization_with_timezone(superadmin_client):
+    response = superadmin_client.post(
+        get_url(),
+        data={"name": "Timezone Org", "description": "desc", "timezone": "Asia/Tokyo"},
+        content_type="application/json",
+    )
+    assert response.status_code == 201
+    assert response.json()["timezone"] == "Asia/Tokyo"
+    assert response.json()["effective_timezone"] == "Asia/Tokyo"
+
+
+@pytest.mark.parametrize("timezone", ["Mars/Phobos", "europe/amsterdam", "../etc/passwd", "+02:00", "Factory", " "])
+def test_invalid_timezone_is_rejected(superadmin_client, timezone):
+    organization = Organization.objects.first()
+    created = superadmin_client.post(
+        get_url(), data={"name": "Bad", "description": "d", "timezone": timezone}, content_type="application/json"
+    )
+    updated = superadmin_client.post(
+        update_url(organization.id), data={"timezone": timezone}, content_type="application/json"
+    )
+    assert created.status_code == 400
+    assert updated.status_code == 400
+    assert "Enter a valid timezone name" in updated.json()["error"]
+    organization.refresh_from_db()
+    assert organization.timezone == ""
+
+
+@pytest.mark.parametrize("cleared", ["", None])
+def test_update_organization_sets_keeps_and_clears_timezone(org_admin_client, cleared):
+    organization = Organization.objects.get(id=1)
+
+    def update(**data):
+        response = org_admin_client.post(update_url(organization.id), data=data, content_type="application/json")
+        assert response.status_code == 200
+        organization.refresh_from_db()
+        return response.json()
+
+    assert update(timezone="Europe/Amsterdam")["effective_timezone"] == "Europe/Amsterdam"
+    assert organization.timezone == "Europe/Amsterdam"
+
+    assert update(brand_color="#654321")["timezone"] == "Europe/Amsterdam"
+    assert organization.timezone == "Europe/Amsterdam"
+
+    assert update(timezone=cleared)["effective_timezone"] == "UTC"
+    assert organization.timezone == ""
+
+
 def test_organizations_are_active_by_default(superadmin_client):
     response = superadmin_client.post(get_url(), data={"name": "New Org"}, content_type="application/json")
     assert response.status_code == 201

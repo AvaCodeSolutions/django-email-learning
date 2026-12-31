@@ -1,4 +1,4 @@
-import { Alert, Box, Button, DialogActions, Divider, FormControl, FormControlLabel, GlobalStyles, IconButton, InputAdornment, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Alert, Autocomplete, Box, Button, DialogActions, Divider, FormControl, FormControlLabel, GlobalStyles, IconButton, InputAdornment, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, createFilterOptions } from "@mui/material";
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import RequiredTextField  from "../../../src/components/RequiredTextField.jsx";
@@ -14,6 +14,9 @@ const DEFAULT_BRAND_COLOR = '#4A5EC0';
 const NAME_MAX_LENGTH = 60;
 const DESCRIPTION_MAX_LENGTH = 1000;
 
+// So that "new york" finds America/New_York.
+const filterTimezones = createFilterOptions({ stringify: (name) => `${name} ${name.replaceAll('_', ' ')}` });
+
 const PLATFORM_OPTIONS = [
     { value: "website", labelKey: "website" },
     { value: "youtube", labelKey: "youtube_channel" },
@@ -27,8 +30,8 @@ const PLATFORM_OPTIONS = [
     { value: "substack", labelKey: "substack" },
 ];
 
-function OrganizationForm({ successCallback, failureCallback, cancelCallback, createMode, initialName, initialDescription, initialLogoUrl, initialLogoPath, initialSocialLinks, initialIsPublic, initialStatus, initialBrandColor, organizationId, readOnly = false }) {
-    const { localeMessages, apiBaseUrl: rawApiBaseUrl, direction, canChangeOrganizationStatus, defaultOrgSetting, defaultOrgSettings } = useAppContext();
+function OrganizationForm({ successCallback, failureCallback, cancelCallback, createMode, initialName, initialDescription, initialLogoUrl, initialLogoPath, initialSocialLinks, initialIsPublic, initialStatus, initialBrandColor, initialTimezone, organizationId, readOnly = false }) {
+    const { localeMessages, apiBaseUrl: rawApiBaseUrl, direction, canChangeOrganizationStatus, defaultOrgSetting, defaultOrgSettings, timezoneChoices = [], defaultTimezone = 'UTC' } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const defaultVisibility = defaultOrgSetting?.isPublic ?? defaultOrgSettings?.isPublic ?? true;
     const [name, setName] = useState(initialName || "");
@@ -42,7 +45,10 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
     const [isPublic, setIsPublic] = useState(initialIsPublic ?? defaultVisibility);
     const [status, setStatus] = useState(initialStatus || 'active');
     const [brandColor, setBrandColor] = useState(initialBrandColor || DEFAULT_BRAND_COLOR);
+    const [timezone, setTimezone] = useState(initialTimezone || '');
     const [errorMessage, setErrorMessage] = useState();
+    // A name that was stored before can be missing from the list, such as a legacy one.
+    const timezoneOptions = timezone && !timezoneChoices.includes(timezone) ? [timezone, ...timezoneChoices] : timezoneChoices;
 
     // Sets up the brand color picker input below. Runs once - Coloris attaches
     // itself to any current/future element matching the selector, so it
@@ -162,6 +168,7 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
             is_public: isPublic,
             ...(canChangeOrganizationStatus && { status }),
             brand_color: brandColor,
+            timezone,
         };
 
         if (logoServerPath !== (initialLogoPath || null)) {
@@ -196,6 +203,7 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
                 is_public: isPublic,
                 status,
                 brand_color: brandColor,
+                timezone,
         })
         .then(data => {
             successCallback(data);
@@ -315,6 +323,25 @@ function OrganizationForm({ successCallback, failureCallback, cancelCallback, cr
                 />
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                     {localeMessages["organization_is_public_helper_text"]}
+                </Typography>
+            </Box>
+            <Divider sx={{ my: 2 }} />
+            <Box sx={{ mt: 1 }}>
+                <Autocomplete
+                    id="organization-timezone"
+                    options={timezoneOptions}
+                    filterOptions={filterTimezones}
+                    value={timezone || null}
+                    onChange={(_, value) => setTimezone(value || '')}
+                    size="small"
+                    disabled={readOnly}
+                    sx={{ maxWidth: 360 }}
+                    renderInput={(params) => (
+                        <TextField {...params} label={localeMessages["organization_timezone"]} placeholder={defaultTimezone} />
+                    )}
+                />
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                    {localeMessages["organization_timezone_helper_text"]?.replace("TIMEZONE", defaultTimezone)}
                 </Typography>
             </Box>
             <Divider sx={{ my: 2 }} />

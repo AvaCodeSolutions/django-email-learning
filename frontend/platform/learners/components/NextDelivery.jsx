@@ -3,6 +3,7 @@ import SendIcon from '@mui/icons-material/Send';
 import { useState } from 'react';
 import { useAppContext } from '../../../src/render.jsx';
 import apiClient from '../../../src/apiClient.js';
+import { formatDateTime } from '../../../src/dateTime.js';
 
 /**
  * The enrollment's next scheduled content delivery, with an admin-only
@@ -14,7 +15,7 @@ import apiClient from '../../../src/apiClient.js';
  * delivery moves on to whatever was scheduled after it.
  */
 function NextDelivery({ nextDelivery, sendUrl, canSend, onSent }) {
-  const { localeMessages } = useAppContext();
+  const { localeMessages, organizationTimezone } = useAppContext();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
 
@@ -22,7 +23,7 @@ function NextDelivery({ nextDelivery, sendUrl, canSend, onSent }) {
     return null;
   }
 
-  const scheduledAt = String(nextDelivery.scheduled_at || '').replace('T', ' ').replace('Z', '');
+  const scheduledAt = formatDateTime(nextDelivery.scheduled_at, organizationTimezone);
 
   const sendNow = () => {
     setSending(true);
