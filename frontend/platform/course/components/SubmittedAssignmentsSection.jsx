@@ -38,10 +38,11 @@ import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
 import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
 import { useAppContext } from '../../../src/render.jsx';
 import apiClient from '../../../src/apiClient.js';
+import { formatDateTime as formatInTimeZone } from '../../../src/dateTime.js';
 import { sanitizeEndpointUrl, sanitizeImageUrl, sanitizeUrl } from '../../../src/sanitizeUrl.js';
 
 function SubmittedAssignmentsSection({ onPendingCountChange }) {
-    const { apiBaseUrl: rawApiBaseUrl, courseId, localeMessages, organizationLocked } = useAppContext();
+    const { apiBaseUrl: rawApiBaseUrl, courseId, localeMessages, organizationLocked, organizationTimezone } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const organizationId = localStorage.getItem('activeOrganizationId');
 
@@ -198,16 +199,7 @@ function SubmittedAssignmentsSection({ onPendingCountChange }) {
         );
     };
 
-    const formatDateTime = (value) => {
-        if (!value) {
-            return '-';
-        }
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) {
-            return value;
-        }
-        return date.toLocaleString();
-    };
+    const formatDateTime = (value) => formatInTimeZone(value, organizationTimezone);
 
     const getFileNameFromUrl = (url) => {
         if (!url) {

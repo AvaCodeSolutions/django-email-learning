@@ -12,6 +12,8 @@ import unicodedata
 
 from django.core.exceptions import ValidationError
 
+from django_email_learning.services.timezones import timezone_names
+
 MAX_ORGANIZATION_NAME_LENGTH = 60
 
 # An explicit http(s) URL - the thing an email client turns into a clickable
@@ -107,3 +109,9 @@ def validate_organization_name(value: str) -> None:
             code="max_length",
         )
     validate_safe_name(value)
+
+
+def validate_timezone(value: str) -> None:
+    """Accepts the exact IANA name of a timezone this server knows."""
+    if value not in timezone_names():
+        raise ValidationError("Enter a valid timezone name, e.g. Europe/Amsterdam.", code="invalid_timezone")

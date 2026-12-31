@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
 import Newsletter from '../../../platform/newsletter/Newsletter';
@@ -276,6 +276,53 @@ describe('Newsletter', () => {
 
       await user.hover(screen.getByTestId('InfoOutlinedIcon'));
       expect(await screen.findByText('Skipped: no confirmed subscribers.')).toBeInTheDocument();
+    });
+  });
+
+  describe('in the organization timezone', () => {
+    const scheduledAt = '2099-07-01T15:00:20Z';
+    let saved;
+
+    beforeEach(() => {
+      saved = [];
+      global.fetch.mockImplementation((url, options) => {
+        if (options?.method === 'POST' || options?.method === 'PATCH') {
+          saved.push(JSON.parse(options.body));
+        }
+        const sendout = { id: 1, subject: 'July news', body: '<p>Hi</p>', status: 'scheduled', scheduled_at: scheduledAt };
+        const body = url.endsWith('/sendouts/1/') ? sendout : { sendouts: [sendout] };
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+      });
+    });
+
+    const openSendout = async (user) => {
+      renderWithProviders(<Newsletter />, { appContext: { ...baseAppContext, organizationTimezone: 'Asia/Tokyo' } });
+      expect(await screen.findByText('7/2/2099, 12:00:20 AM GMT+9')).toBeInTheDocument();
+      await user.click(screen.getByText('July news'));
+      const field = await screen.findByLabelText(/Scheduled At/);
+      await waitFor(() => expect(field).toHaveValue('2099-07-02T00:00'));
+      return field;
+    };
+
+    it('shows, reads and names the scheduled time in it', async () => {
+      const user = userEvent.setup();
+      const field = await openSendout(user);
+      expect(screen.getByText("In the organization's timezone, Asia/Tokyo.")).toBeInTheDocument();
+
+      fireEvent.change(field, { target: { value: '2099-07-02T09:30' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0].scheduled_at).toBe('2099-07-02T00:30:00.000Z');
+    });
+
+    it('sends an unchanged time back exactly as it was', async () => {
+      const user = userEvent.setup();
+      await openSendout(user);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0].scheduled_at).toBe(scheduledAt);
     });
   });
 });

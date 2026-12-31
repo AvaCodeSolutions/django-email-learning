@@ -8,6 +8,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import render, {useAppContext} from "../../src/render";
 import { useState, useEffect } from "react";
 import apiClient from "../../src/apiClient.js";
+import { formatDateTime } from "../../src/dateTime.js";
 import { sanitizeEndpointUrl } from '../../src/sanitizeUrl.js';
 
 
@@ -105,7 +106,7 @@ const ApiKeys = () => {
     const [apiKeyList, setApiKeyList] = useState([]);
     const [loaded, setLoaded] = useState(false);
 
-    const { localeMessages, apiBaseUrl: rawApiBaseUrl, direction } = useAppContext();
+    const { localeMessages, apiBaseUrl: rawApiBaseUrl, direction, organizationTimezone } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
 
     useEffect(() => {
@@ -188,8 +189,8 @@ const ApiKeys = () => {
                     />
                   </TableCell>
                   <TableCell dir={direction} sx={cellSx}>{key.created_by}</TableCell>
-                  <TableCell dir={direction} sx={cellSx}>{key.created_at}</TableCell>
-                  <TableCell dir={direction} sx={cellSx}>{key.last_used_at || localeMessages["never_used"]}</TableCell>
+                  <TableCell dir={direction} sx={cellSx}>{formatDateTime(key.created_at, organizationTimezone)}</TableCell>
+                  <TableCell dir={direction} sx={cellSx}>{formatDateTime(key.last_used_at, organizationTimezone, localeMessages["never_used"])}</TableCell>
                   <TableCell>
                     {status !== 'revoked' &&
                     <IconButton

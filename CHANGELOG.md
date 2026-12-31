@@ -6,6 +6,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [Unreleased]
+
+### Added
+
+- **A timezone for each organization** (#887): Organization admins can choose a timezone in the organization's general info. The platform's pages then show dates and times in it, whatever the viewer's own timezone is, and each time names its timezone. Times entered on the platform are read in it too: when a newsletter is sent, and the day an API key expires. This adds a database migration. The platform API returns `timezone` and `effective_timezone` for an organization, and accepts `timezone`.
+
+### Changed
+
+- **Times on the platform no longer follow the viewer's browser**: An organization without a timezone shows and reads times in your project's `TIME_ZONE` setting, which is UTC unless you changed it. Newsletters that are already scheduled are still sent at the same moment. Analytics and the emails learners receive are unchanged.
+- If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `Timezone`
+  - `Dates and times on the platform are shown in this timezone. Leave empty to use the default, TIMEZONE.`
+  - `In the organization's timezone, TIMEZONE.`
+
 ## [7.35.2] - 2026-12-30
 
 ### Fixed

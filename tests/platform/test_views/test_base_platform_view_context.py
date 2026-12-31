@@ -148,6 +148,46 @@ def test_active_organization_brand_color_reflects_custom_value(db, users):
     assert response.context["appContext"]["activeOrganizationBrandColor"] == "#112233"
 
 
+def test_organization_timezone_defaults_to_the_projects(db, users, settings):
+    settings.TIME_ZONE = "Europe/London"
+    client = Client()
+    client.force_login(users["organization_admin"])
+
+    assert client.get(get_url()).context["appContext"]["organizationTimezone"] == "Europe/London"
+
+
+def test_organization_timezone_follows_the_active_organization(db, users):
+    Organization.objects.filter(id=1).update(timezone="Europe/Amsterdam")
+    other = Organization.objects.create(name="Other", timezone="Asia/Tokyo")
+    client = Client()
+    client.force_login(users["superadmin"])
+
+    def switch_to(organization_id):
+        session = client.session
+        session["active_organization_id"] = str(organization_id)
+        session.save()
+        return client.get(get_url()).context["appContext"]["organizationTimezone"]
+
+    assert switch_to(1) == "Europe/Amsterdam"
+    assert switch_to(other.id) == "Asia/Tokyo"
+
+
+def test_organization_timezone_is_that_of_the_organization_a_page_is_about(db, users):
+    other = Organization.objects.create(name="Other", timezone="Asia/Tokyo")
+    client = Client()
+    client.force_login(users["superadmin"])
+    session = client.session
+    session["active_organization_id"] = "1"
+    session.save()
+
+    url = reverse("django_email_learning:platform:organization_detail_view", kwargs={"organization_id": other.id})
+    app_context = client.get(url).context["appContext"]
+
+    assert app_context["organizationTimezone"] == "Asia/Tokyo"
+    assert app_context["defaultTimezone"] == "UTC"
+    assert "Europe/Amsterdam" in app_context["timezoneChoices"]
+
+
 def test_newsletters_feature_absent_when_setting_falsy(db, users, settings):
     settings.DJANGO_EMAIL_LEARNING = {
         **settings.DJANGO_EMAIL_LEARNING,

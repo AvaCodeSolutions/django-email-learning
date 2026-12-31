@@ -8,6 +8,12 @@ from django.utils.translation import gettext as _
 from django_email_learning.decorators import is_an_organization_member
 from django_email_learning.models import ApiKeyScope, Organization
 from django_email_learning.platform.views.base import BasePlatformView
+from django_email_learning.services.timezones import timezone_choices
+
+
+def timezone_picker_context() -> Dict[str, object]:
+    """What the organization form's timezone picker needs."""
+    return {"timezoneChoices": timezone_choices(), "defaultTimezone": settings.TIME_ZONE}
 
 
 @method_decorator(login_required, name="dispatch")
@@ -19,6 +25,7 @@ class Organizations(BasePlatformView):
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Organizations")
         context["appContext"]["defaultOrgSetting"] = {"isPublic": True}
+        context["appContext"].update(timezone_picker_context())
         return context
 
     def get_locale_messages(self) -> Dict[str, str]:
@@ -53,6 +60,10 @@ class Organizations(BasePlatformView):
             "organization_is_public": _("Public Organization"),
             "organization_is_public_helper_text": _(
                 "Public organizations are visible on your public pages. Turn this off to keep the organization private."
+            ),
+            "organization_timezone": _("Timezone"),
+            "organization_timezone_helper_text": _(
+                "Dates and times on the platform are shown in this timezone. Leave empty to use the default, TIMEZONE."
             ),
             "organization_brand_color": _("Brand Color"),
             "organization_brand_color_label": _("Brand color"),
@@ -99,6 +110,7 @@ class SingleOrganization(BasePlatformView):
         context["organization"] = organization
         context["page_title"] = _("Organization: %(name)s") % {"name": organization.name}
         context["appContext"]["organizationId"] = organization.id
+        context["appContext"].update(timezone_picker_context())
         # Sourced from the enum the API validates against, so the choices the
         # form offers can't drift from the scopes a key may actually carry.
         context["appContext"]["apiKeyScopes"] = [
@@ -186,6 +198,10 @@ class SingleOrganization(BasePlatformView):
             "organization_is_public": _("Public Organization"),
             "organization_is_public_helper_text": _(
                 "Public organizations are visible on your public pages. Turn this off to keep the organization private."
+            ),
+            "organization_timezone": _("Timezone"),
+            "organization_timezone_helper_text": _(
+                "Dates and times on the platform are shown in this timezone. Leave empty to use the default, TIMEZONE."
             ),
             "organization_brand_color": _("Brand Color"),
             "organization_brand_color_label": _("Brand color"),

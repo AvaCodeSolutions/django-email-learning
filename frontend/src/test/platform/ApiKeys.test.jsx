@@ -42,7 +42,7 @@ const activeKey = {
   key_type: 'platform',
   scopes: [],
   created_by: 'admin',
-  created_at: '2024-01-01',
+  created_at: '2024-01-01T20:00:00Z',
   expires_at: null,
   revoked_at: null,
   last_used_at: null,
@@ -111,11 +111,11 @@ describe('ApiKeys', () => {
   it('shows the key id and metadata after loading keys', async () => {
     setupFetch([activeKey]);
     renderWithProviders(<ApiKeys />, {
-      appContext: { localeMessages, isPlatformAdmin: true },
+      appContext: { localeMessages, isPlatformAdmin: true, organizationTimezone: 'Asia/Tokyo' },
     });
     await waitFor(() => expect(screen.getByText('admin')).toBeInTheDocument());
     expect(screen.getByText('a1b2c3d4e5f6')).toBeInTheDocument();
-    expect(screen.getByText('2024-01-01')).toBeInTheDocument();
+    expect(screen.getByText('1/2/2024, 5:00:00 AM GMT+9')).toBeInTheDocument();
     expect(screen.getByText('Never used')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
   });

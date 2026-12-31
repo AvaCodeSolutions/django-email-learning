@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from django_email_learning.models import Organization, OrganizationUser, SocialLink
-from django_email_learning.models.validators import validate_organization_name
+from django_email_learning.models.validators import validate_organization_name, validate_timezone
 from django_email_learning.services.sanitize import strip_html
 from django_email_learning.services.storage_tools import (
     FileDoesNotExistError,
@@ -28,6 +28,15 @@ def validate_name(value: str) -> str:
     """
     try:
         validate_organization_name(value)
+    except DjangoValidationError as exc:
+        raise ValueError(" ".join(exc.messages)) from exc
+    return value
+
+
+def validate_timezone_name(value: str) -> str:
+    """Run the Organization.timezone model validator at the API layer, see validate_name."""
+    try:
+        validate_timezone(value)
     except DjangoValidationError as exc:
         raise ValueError(" ".join(exc.messages)) from exc
     return value
@@ -83,6 +92,8 @@ class OrganizationResponse(BaseModel):
     is_public: bool
     status: Organization.Status
     brand_color: str
+    timezone: str
+    effective_timezone: str
     can_enroll_learner: bool
 
     model_config = ConfigDict(from_attributes=True)
@@ -102,6 +113,8 @@ class OrganizationResponse(BaseModel):
                 "is_public": organization.is_public,
                 "status": organization.status,
                 "brand_color": organization.brand_color,
+                "timezone": organization.timezone,
+                "effective_timezone": organization.effective_timezone,
                 "can_enroll_learner": organization.can_enroll_learner(),
             }
         )
@@ -115,6 +128,7 @@ class CreateOrganizationRequest(BaseModel):
     is_public: bool = Field(default=True, examples=[True])
     status: Organization.Status = Field(default=Organization.Status.ACTIVE, examples=["active"])
     brand_color: str = Field(default="#4A5EC0", examples=["#4A5EC0"])
+    timezone: str = Field(default="", examples=["Europe/Amsterdam"])
 
     @field_validator("name")
     @classmethod
@@ -131,6 +145,11 @@ class CreateOrganizationRequest(BaseModel):
     def validate_brand_color(cls, value: str) -> str:
         return validate_hex_color(value)
 
+    @field_validator("timezone")
+    @classmethod
+    def check_timezone(cls, value: str) -> str:
+        return validate_timezone_name(value) if value else value
+
     def to_django_model(self) -> Organization:
         organization = Organization(
             name=self.name,
@@ -138,6 +157,7 @@ class CreateOrganizationRequest(BaseModel):
             is_public=self.is_public,
             status=self.status,
             brand_color=self.brand_color,
+            timezone=self.timezone,
         )
         organization.save()
         organization.refresh_from_db()
@@ -171,6 +191,8 @@ class UpdateOrganizationRequest(BaseModel):
     is_public: Optional[bool] = Field(None, examples=[True])
     status: Optional[Organization.Status] = Field(None, examples=["active"])
     brand_color: Optional[str] = Field(None, examples=["#4A5EC0"])
+    # Left out keeps the current one; "" or null goes back to the project's timezone.
+    timezone: Optional[str] = Field(None, examples=["Europe/Amsterdam"])
 
     @field_validator("name")
     @classmethod
@@ -186,6 +208,11 @@ class UpdateOrganizationRequest(BaseModel):
     @classmethod
     def validate_brand_color(cls, value: Optional[str]) -> Optional[str]:
         return validate_hex_color(value) if value else value
+
+    @field_validator("timezone")
+    @classmethod
+    def check_timezone(cls, value: Optional[str]) -> Optional[str]:
+        return validate_timezone_name(value) if value else value
 
 
 class UserRole(enum.StrEnum):

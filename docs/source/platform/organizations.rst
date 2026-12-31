@@ -129,6 +129,21 @@ When editing an organization, you can modify:
   - Logo image (supported formats: JPG, PNG, GIF)
 
 
+Timezone
+~~~~~~~~
+
+An organization's **Timezone** is the one the platform shows its dates and times in, whatever
+timezone the person looking is in. Each time names its timezone. It applies to learner history and
+upcoming deliveries, submitted assignments, newsletters and their subscribers, and API keys.
+
+Times you enter are read in it as well: a newsletter scheduled for 09:00 is sent at 09:00 in the
+organization's timezone, and an API key expires as the day you pick starts there.
+
+Leave it empty to use your project's ``TIME_ZONE`` setting. Changing the timezone changes only how
+times are shown. A newsletter that is already scheduled is still sent at the same moment.
+
+The analytics pages, CSV exports and the emails learners receive don't use this setting.
+
 Organization Tabs
 ~~~~~~~~~~~~~~~~~
 

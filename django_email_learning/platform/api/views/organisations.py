@@ -239,6 +239,8 @@ class SingleOrganizationView(View):
                 organization.status = serializer.status
             if serializer.brand_color is not None:
                 organization.brand_color = serializer.brand_color
+            if "timezone" in serializer.model_fields_set:
+                organization.timezone = serializer.timezone or ""
             organization.save()
             if serializer.social_links is not None:
                 organization.social_links.all().delete()

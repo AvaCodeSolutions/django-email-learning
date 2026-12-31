@@ -82,9 +82,8 @@ class BasePlatformView(TemplateView):
         # organization's status that decides what can be done on the page.
         page_organization_id = self.kwargs.get("organization_id", active_organization_id)
         is_platform_admin = user_is_platform_admin(self.request.user)
-        inactive_organization = Organization.objects.filter(
-            id=page_organization_id, status=Organization.Status.INACTIVE
-        ).first()
+        page_organization = Organization.objects.filter(id=page_organization_id).first() or active_organization
+        inactive_organization = None if page_organization.is_active else page_organization
         organization_locked = inactive_organization is not None and not is_platform_admin
 
         current_lang_code = get_language()
@@ -131,6 +130,7 @@ class BasePlatformView(TemplateView):
                     "INACTIVE_ORGANIZATION_URL"
                 ),
                 "canChangeOrganizationStatus": is_platform_admin,
+                "organizationTimezone": page_organization.effective_timezone,
                 # Buttons in the content editor are drawn in it, as they will be in the email.
                 "brandColor": active_organization.brand_color,
                 "currentUserId": self.request.user.id if self.request.user.is_authenticated else None,
