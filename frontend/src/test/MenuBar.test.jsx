@@ -158,6 +158,38 @@ describe('MenuBar', () => {
     await waitFor(() => expect(screen.getByText('Acme Corp')).toBeInTheDocument());
   });
 
+  describe('with inactive organizations', () => {
+    beforeEach(() => {
+      global.fetch.mockImplementation((url) => Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(url.includes('/organizations/') ? {
+          organizations: [
+            { id: 1, name: 'Live Org', status: 'active' },
+            { id: 2, name: 'Paused Org', status: 'inactive' },
+            { id: 3, name: 'Other Live Org', status: 'active' },
+          ],
+        } : {}),
+      }));
+    });
+
+    const visibleOptions = async (selected) => {
+      const select = screen.getByRole('combobox', { name: 'Select organization' });
+      await waitFor(() => expect(select).toHaveTextContent(selected));
+      fireEvent.mouseDown(select);
+      return (await screen.findAllByRole('option')).map((option) => option.textContent);
+    };
+
+    it('offers only active organizations', async () => {
+      renderWithProviders(<MenuBar {...defaultProps} activeOrganizationId="1" />);
+      expect(await visibleOptions('Live Org')).toEqual(['Live Org', 'Other Live Org']);
+    });
+
+    it('names a selected inactive one without offering it', async () => {
+      renderWithProviders(<MenuBar {...defaultProps} activeOrganizationId="2" />);
+      expect(await visibleOptions('Paused Org')).toEqual(['Live Org', 'Other Live Org']);
+    });
+  });
+
   it('hides the organization selector when showOrganizationSwitcher is false', () => {
     renderWithProviders(<MenuBar {...defaultProps} showOrganizationSwitcher={false} />);
     // No combobox / select for org switching
@@ -343,5 +375,16 @@ describe('MenuBar full drawer (xl up)', () => {
   it('does not show the expand arrow', () => {
     renderWithProviders(<MenuBar {...defaultProps} />);
     expect(screen.queryByRole('button', { name: 'Expand menu' })).not.toBeInTheDocument();
+  });
+
+  it('links to help in a new tab, and only when a help page is configured', () => {
+    const { unmount } = renderWithProviders(<MenuBar {...defaultProps} />, { appContext: { helpUrl: 'https://help.example.com/' } });
+    const link = screen.getByRole('link', { name: 'Help and guides' });
+    expect(link).toHaveAttribute('href', 'https://help.example.com/');
+    expect(link).toHaveAttribute('target', '_blank');
+    unmount();
+
+    renderWithProviders(<MenuBar {...defaultProps} />, { appContext: { helpUrl: null } });
+    expect(screen.queryByRole('link', { name: 'Help and guides' })).not.toBeInTheDocument();
   });
 });

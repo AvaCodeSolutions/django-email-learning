@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils';
 import Organizations from '../../../platform/organizations/Organizations';
@@ -14,9 +14,14 @@ vi.mock('@mui/material', async () => ({
 const localeMessages = {
   organizations: 'Organizations',
   add_organization: 'Add Organization',
+  search_organizations: 'Search organizations...',
   name: 'Name',
   actions: 'Actions',
   private: 'Private',
+  all_statuses: 'All statuses',
+  organization_status: 'Status',
+  organization_status_inactive: 'Inactive',
+  organization_status_active: 'Active',
   confirm_deletion: 'Confirm Deletion',
   are_you_sure_delete_org: 'Are you sure you want to delete ORGANIZATION_NAME?',
   cancel: 'Cancel',
@@ -32,7 +37,7 @@ const localeMessages = {
   remove_image: 'Remove',
 };
 
-function setupFetch(organizations = []) {
+function setupFetch(organizations = [], { totalPages = 1 } = {}) {
   global.fetch.mockImplementation((url) => {
     if (url.includes('/status/jobs/')) {
       return Promise.resolve({
@@ -43,12 +48,22 @@ function setupFetch(organizations = []) {
     if (url.includes('/organizations/')) {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ organizations }),
+        json: () => Promise.resolve({
+          organizations,
+          page: Number(new URL(url, 'http://localhost').searchParams.get('page')),
+          total_pages: totalPages,
+        }),
       });
     }
     return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
   });
 }
+
+const organizationRequests = () =>
+  global.fetch.mock.calls
+    .map(([url]) => new URL(url, 'http://localhost'))
+    .filter((url) => url.pathname.endsWith('/organizations/'))
+    .map((url) => Object.fromEntries(url.searchParams));
 
 describe('Organizations', () => {
   beforeEach(() => {
@@ -97,5 +112,71 @@ describe('Organizations', () => {
     await waitFor(() =>
       expect(screen.getByText('Confirm Deletion')).toBeInTheDocument()
     );
+  });
+
+  it('searches from the first page once typing pauses', async () => {
+    setupFetch([{ id: '1', name: 'Acme Corp', is_public: false }], { totalPages: 3 });
+    const user = userEvent.setup();
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+    await waitFor(() => expect(organizationRequests().at(-1)).toEqual({ page: '2', page_size: '20' }));
+    const requestsBeforeSearch = organizationRequests().length;
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search organizations...' }), 'cme');
+
+    await waitFor(() =>
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', search: 'cme' })
+    );
+    expect(organizationRequests()).toHaveLength(requestsBeforeSearch + 1);
+  });
+
+  it('filters by status from the first page and keeps the filter while searching', async () => {
+    setupFetch([{ id: '1', name: 'Acme Corp', is_public: true, status: 'active' }], { totalPages: 3 });
+    const user = userEvent.setup();
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+
+    await user.click(screen.getByRole('combobox', { name: /Status|All statuses/ }));
+    await user.click(await screen.findByRole('option', { name: 'Inactive' }));
+    await waitFor(() =>
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'inactive' })
+    );
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search organizations...' }), 'cme');
+    await waitFor(() =>
+      expect(organizationRequests().at(-1)).toEqual({ page: '1', page_size: '20', status: 'inactive', search: 'cme' })
+    );
+  });
+
+  it('marks only inactive organizations and disables their public page button', async () => {
+    setupFetch([
+      { id: '1', name: 'Live Org', is_public: true, status: 'active' },
+      { id: '2', name: 'Paused Org', is_public: true, status: 'inactive' },
+    ]);
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    const inactiveRow = (await screen.findByText('Paused Org')).closest('tr');
+    const liveRow = screen.getByText('Live Org').closest('tr');
+
+    expect(within(inactiveRow).getByText('Inactive')).toBeInTheDocument();
+    expect(within(inactiveRow).getByRole('button')).toBeDisabled();
+    expect(within(liveRow).queryByText('Inactive')).not.toBeInTheDocument();
+    expect(within(liveRow).getByRole('button')).toBeEnabled();
+  });
+
+  it.each([
+    ['only platform admins', { isOrganizationAdmin: true }, 1],
+    ['platform admins', { isOrganizationAdmin: true, canChangeOrganizationStatus: true }, 2],
+  ])('lets %s edit an inactive organization', async (_, roles, buttonCount) => {
+    setupFetch([{ id: '2', name: 'Paused Org', is_public: true, status: 'inactive' }]);
+    renderWithProviders(<Organizations />, { appContext: { localeMessages, ...roles } });
+    const row = (await screen.findByText('Paused Org')).closest('tr');
+    expect(within(row).getAllByRole('button')).toHaveLength(buttonCount);
+  });
+
+  it('hides pagination when there is a single page', async () => {
+    setupFetch([{ id: '1', name: 'Acme Corp', is_public: false }]);
+    renderWithProviders(<Organizations />, { appContext: { localeMessages } });
+    await screen.findByText('Acme Corp');
+    expect(screen.queryByRole('navigation', { name: /pagination/i })).not.toBeInTheDocument();
   });
 });

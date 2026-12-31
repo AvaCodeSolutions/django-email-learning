@@ -10,6 +10,7 @@ from django_email_learning.models import (
     Learner,
     Newsletter,
     NewsletterSubscriber,
+    Organization,
 )
 
 URL = reverse("django_email_learning:api_v1:enrollments")
@@ -116,6 +117,29 @@ def test_a_verified_enrollment_confirms_the_newsletter_subscription(api_client, 
     assert subscriber.is_confirmed
 
 
+def test_enrolling_skips_a_full_newsletter(api_client, auth, enabled_course, settings):
+    settings.DJANGO_EMAIL_LEARNING = {
+        **settings.DJANGO_EMAIL_LEARNING,
+        "NEWSLETTERS": {"MAX_SUBSCRIBER_PER_NEWSLETTER": 1},
+    }
+    newsletter = Newsletter.objects.create(title="Course Updates", language="en", organization_id=1)
+    NewsletterSubscriber.objects.create(newsletter=newsletter, email="first@example.com")
+    enabled_course.newsletter = newsletter
+    enabled_course.save(update_fields=["newsletter"])
+
+    response = _post(
+        api_client,
+        auth,
+        email="learner@example.com",
+        course_slug=enabled_course.slug,
+        subscribe_to_newsletter=True,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["enrollment"]["status"] == EnrollmentStatus.ACTIVE
+    assert [s.email for s in newsletter.subscribers.all()] == ["first@example.com"]
+
+
 def test_email_is_normalized_to_lowercase(api_client, auth, enabled_course):
     response = _post(api_client, auth, email="Learner@Example.COM", course_slug=enabled_course.slug)
     assert response.status_code == 201
@@ -211,3 +235,15 @@ def test_rate_limit_is_per_key(api_client, auth, enabled_course, db):
         assert _post(api_client, auth, email="a@example.com", course_slug=enabled_course.slug).status_code == 201
         assert _post(api_client, auth, email="b@example.com", course_slug=enabled_course.slug).status_code == 429
         assert _post(api_client, other_auth, email="c@example.com", course_slug=enabled_course.slug).status_code == 201
+
+
+def test_an_inactive_organization_takes_no_enrollments(api_client, auth, enabled_course):
+    Organization.objects.filter(id=1).update(status=Organization.Status.INACTIVE)
+
+    response = _post(api_client, auth, email="learner@example.com", course_slug=enabled_course.slug)
+
+    assert response.status_code == 403
+    assert "inactive" in response.json()["error"]
+    assert not Learner.objects.filter(email="learner@example.com").exists()
+    ping = api_client.get(reverse("django_email_learning:api_v1:ping"), **auth)
+    assert ping.status_code == 200

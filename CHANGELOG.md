@@ -6,6 +6,287 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.36.0] - 2026-12-31
+
+### Added
+
+- **A timezone for each organization** (#887): Organization admins can choose a timezone in the organization's general info. The platform's pages then show dates and times in it, whatever the viewer's own timezone is, and each time names its timezone. Times entered on the platform are read in it too: when a newsletter is sent, and the day an API key expires. This adds a database migration. The platform API returns `timezone` and `effective_timezone` for an organization, and accepts `timezone`.
+
+### Changed
+
+- **Times on the platform no longer follow the viewer's browser**: An organization without a timezone shows and reads times in your project's `TIME_ZONE` setting, which is UTC unless you changed it. Newsletters that are already scheduled are still sent at the same moment. Analytics and the emails learners receive are unchanged.
+- If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `Timezone`
+  - `Dates and times on the platform are shown in this timezone. Leave empty to use the default, TIMEZONE.`
+  - `In the organization's timezone, TIMEZONE.`
+- **Development dependencies**: Updated `python-dotenv` from 1.2.4 to 1.2.5, `types-qrcode` from 8.3.0.20261218 to 8.3.0.20261226, `minimatch` from 11.0.18 to 11.0.31 and `@isaacs/nonrecursive-glob-match` from 1.1.9 to 1.1.14. The last two fix denial-of-service vulnerabilities in tools used only to develop this library, so installed packages were not affected. (GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g)
+
+## [7.35.2] - 2026-12-30
+
+### Fixed
+
+- **A submitted file could not be reviewed with cloud storage**: Opening a submission with a file failed with a server error when private files are kept in storage without local paths, such as Google Cloud Storage or S3.
+- **The learner's progress page failed for some assignments**: It returned a server error when an assignment was sent but not submitted yet, or when the reviewer had no display name or is no longer a member of the organization. It now shows the reviewer's email address when there is no display name.
+
+## [7.35.1] - 2026-12-29
+
+### Fixed
+
+- **The assignment page showed some text in English on translated courses**: The errors for a missing answer or file, the hint under the upload button, the text shown while a file uploads or when the upload fails, and the button to remove a file can now be translated. If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `Text submission is required.`
+  - `File submission is required.`
+  - `Upload your file first, then submit the form.`
+  - `Remove File`
+  - `Uploading...`
+  - `File upload failed.`
+
+## [7.35.0] - 2026-12-28
+
+### Fixed
+
+- **Deadlines ended too early**: The deadline and the reminder of a quiz, assignment or decision counted from when it was scheduled, before its waiting period. A learner could be deactivated, or sent the next content, before the time stated in the email. They now count from when the content is sent.
+- **A late quiz answer sent the next content twice**: Answering a non-blocking quiz after the course had continued scheduled the next content again.
+- **Learners could be deactivated over content they had already passed by**: A blocking quiz or assignment that was unpublished before it was sent kept its deadline, although the course had moved on.
+- **The plain text quiz email did not state the deadline**.
+
+### Changed
+
+- **Non-blocking quizzes no longer expire**: Learners can take them at any time, also after they complete the course. This includes quizzes that were already sent. The deadline now only decides when the course continues if the learner has not answered. Blocking quizzes, assignments and decisions still close at their deadline.
+- **Emails about non-blocking quizzes say that the quiz is optional**: They also say when the course continues, instead of asking for an answer within a number of days. If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `This quiz is optional, and you can take it at any time.`
+  - `Your course continues after you answer, or after {{ days }} day if you do not.` and its plural (`%(days)s` in the catalog)
+  - `Your course continues after you answer.`
+  - `If you do not answer, your course continues after {{ date }}.` (`%(date)s` in the catalog)
+  - `Reminder: Quiz '{quiz_title}' is waiting for you`
+- **Development tools updated**: ruff 0.16.6 → 0.17.8 and globals 17.15.0 → 17.15.1. The frontend is now developed and tested with Node 26. None of this reaches the published package's dependencies.
+
+## [7.34.0] - 2026-12-27
+
+### Changed
+
+- **Learners are written to in the language of their course**: Course emails, and the pages learners open from them, now use the language set on the course, including text direction and date formats. Newsletter emails and their confirm and unsubscribe pages use the language of the newsletter. Before, they used whatever language was active, such as the site's default or that of the staff member who triggered the email.
+
+  **Check your courses and newsletters before upgrading if your site is not in English.** Their language is English unless someone changed it, so any where it was never set will switch to English. To list them, run this in `python manage.py shell`:
+
+  ```python
+  from django_email_learning.models import Course, Newsletter
+
+  for model in (Course, Newsletter):
+      for item in model.objects.filter(language="en"):
+          print(model.__name__, item.id, item.title)
+  ```
+
+  A language is only used if it is in your `LANGUAGES` setting and your project has a translation of this library for it. Otherwise emails use `LANGUAGE_CODE`, and pages keep the visitor's language.
+- **Certificate dates follow the course's language**: For example, "5. März 2026" on the certificate of a German course. English certificates look the same.
+- **More text can be translated**: If your project has its own translations, add these new strings to your catalogs. Until you do, they appear in English.
+  - `To unsubscribe, visit: %(url)s`
+  - `quiz`, `assignment` and `decision`, used in the email about a missed deadline
+  - `You have failed the quiz with score {score}. Please review the material and try again.`
+  - `Invalid token`
+  - `Token is expired`
+  - `The content delivery associated with this token does not exist.`
+  - `The enrollment associated with this token does not exist.`
+  - `The enrollment is not completed. Certificate cannot be issued.`
+  - `Assignment submission is not valid anymore`
+  - `No assignment associated with this link`
+  - `Quiz is not valid anymore`
+  - `No quiz associated with this link`
+- **Error messages for learners' submissions can be translated**: The `error` text returned when a learner submits a quiz, an assignment, a file or a certificate name may now be in the course's language. If your own code compares that text, use the HTTP status instead.
+
+## [7.33.0] - 2026-12-27
+
+### Added
+
+- **Emails and learner pages work better with assistive technology**: What learners receive is now easier to use with a keyboard, a screen reader or low vision, aiming for WCAG 2.2 AA. Emails and pages state their language, and course content is marked with the language of the course. On the quiz, assignment, decision and certificate form pages, keyboard focus moves to the result or the error after submitting, and quiz and decision answers are grouped under their question. The file upload button shows when it has keyboard focus.
+- **Unsubscribe link in interactive emails**: The AMP versions of quiz and decision emails had no unsubscribe link and now have one.
+
+### Fixed
+
+- **A quiz that could not be sent gave no useful message**: If sending the answers fails, the learner now sees an error and can try again.
+
+### Changed
+
+- **Quiz feedback labels the learner's own answers**: Their choices are now marked "Your Answer", instead of being shown only by color and an icon.
+- **Clearer unsubscribe sentence in course emails**: It now reads "You can unsubscribe from this course at any time." and the link is underlined. If your project has its own translations, add the new string to your catalogs and translate it: `You can %(link_start)sunsubscribe from this course%(link_end)s at any time.` Until you do, your translation of the earlier sentence is still used.
+- **Slightly darker colors in emails**: The brand color is now `#5762ea` instead of `#636eec`, and the muted text is darker too, so that both are easier to read.
+- **Pillow 13.1 and later 13.x versions can be installed**: The allowed range is now `>=13.0.0,<14.0.0`. Pillow 13.0.0 has a vulnerability in its `ImageMath` module (CVE-2026-137940) that has no fixed release yet. This library does not use that module. The wider range lets you install the fix as soon as it is out.
+- **Only the latest release receives security fixes**: The security policy now says so. Fixes are not backported to earlier versions.
+
+## [7.32.1] - 2026-12-25
+
+### Fixed
+
+- **Learners who skip part of a course were counted on the main path**: A track without content can be used to skip part of a course, for example when a learner answers that they don't want the optional lessons. The completion funnel counted those learners on the main path, so the skipped content looked like a drop, and the **Tracks** table on the course's Analytics tab showed no one on the track. They now have a route of their own in the funnel and are counted in the table. This includes learners who already took such a track; there is nothing to migrate.
+
+## [7.32.0] - 2026-12-25
+
+### Added
+
+- **A completion funnel for each route**: On the analytics page, a course that branches now has a separate funnel for each route learners took, such as "Main path → Remedial". Each one lists only the content on that route, in the order learners receive it, so content a route skips no longer looks like learners leaving. The five most common routes are shown, and any others are summed up in one line. A funnel for all learners up to the first branch comes first, so those who stop before they are routed are still counted. Courses that don't branch keep their single funnel.
+
+### Changed
+
+- **The completion funnel API returns routes**: `GET /api/analytics/organizations/<organization_id>/completion-funnel/` has a new `branching_courses` field with the funnel of each route. The items in `data` are the same, but content on the main path now comes before content on tracks. If you relied on them being sorted by `priority` alone, sort them yourself.
+
+## [7.31.1] - 2026-12-25
+
+### Fixed
+
+- **Uneven rows in the completion funnel**: On the analytics page, long titles wrapped onto several lines and made their rows taller, which distorted the shape of the funnel. Each title now stays on one line, and one that doesn't fit is shortened with "…"; hover over it to see it in full. The title column is also wider on larger screens.
+
+## [7.31.0] - 2026-12-25
+
+### Added
+
+- **Suspend an organization**: Make an organization inactive to suspend it without deleting anything, for example when its subscription has ended. Its members can still view and export everything, but the platform refuses every change with a 403 and shows a notice. This includes reviewing assignments, so a learner whose next lesson depends on a review waits until the organization is active again. Learners who are already enrolled still get their lessons and reminders, and can submit work and unsubscribe. Platform admins are not restricted. From your own code, such as a subscription webhook, set `organization.status` to `Organization.Status.INACTIVE` or `Organization.Status.ACTIVE` and save.
+- **`INACTIVE_ORGANIZATION_URL` setting**: Adds a link to that notice, for example to the page where a subscription can be renewed. Without it, the notice has no link.
+
+### Changed
+
+- **Draft and Published are now Inactive and Active**: This renames the organization statuses added in 7.30.0. Run `python manage.py migrate` when you upgrade; it converts existing organizations, so **drafts become inactive and their members can no longer edit them**. If you use organizations in draft to prepare them, make them active and turn off **Public Organization** instead. In the platform API, `status` is now `active` or `inactive`, `draft` and `published` are rejected when you create or update an organization, and `?status=` no longer recognizes them and returns every organization. In Python, `Organization.Status.DRAFT` and `Organization.Status.PUBLISHED` are now `INACTIVE` and `ACTIVE`.
+- **Only platform admins can change the status**: An organization's own admins see the status but can't edit it, and the platform API refuses the change with a 403.
+- **The organization API enrolls no one in an inactive organization**: Creating an enrollment returns a 403. Unlocking gates still works.
+- **Newsletters of an inactive organization are on hold**: They take no new subscribers, and scheduled sendouts wait. Those that fell due in the meantime are sent as soon as the organization is active again. If you use your own `SENDOUT_QUEUE`, add this check to it yourself.
+- **The organization dropdown lists only active organizations**: Open an inactive one from the organizations page.
+- **Google group enrollment checks the organization**: Enrolling a group now returns a 404 if the course does not belong to the organization in the URL.
+
+## [7.30.1] - 2026-12-25
+
+### Security
+
+- **Assignment submissions could take other people's private files**: Fixed a vulnerability where a learner with an assignment link, who knew or guessed where another private file was stored, could submit that file as their own, including one from another organization. The original was deleted, and staff who review the learner's assignment could open the file. A submission now only accepts files uploaded for that same assignment. All versions from 0.3.9 to 7.30.0 are affected. Upgrading is recommended for all users. Thanks to [@Yanchon918s](https://github.com/Yanchon918s) for the report. (GHSA-487m-9v6q-hxqq)
+
+  Upgrading does not bring back files that were already taken. To find submissions whose file is missing, and submissions that may show an old version (see below), run this in `python manage.py shell`:
+
+  ```python
+  from django_email_learning.models import AssignmentSubmission
+  from django_email_learning.services.utils import PRIVATE_FILE_STORAGE
+
+  for submission in AssignmentSubmission.objects.exclude(file_submission=None).exclude(file_submission=""):
+      name = submission.file_submission.name
+      if not PRIVATE_FILE_STORAGE.exists(name):
+          print("File missing:", submission.pk, name)
+      elif len(PRIVATE_FILE_STORAGE.listdir(name.rsplit("/", 1)[0])[1]) > 1:
+          print("Several files, check for a newer one:", submission.pk, name)
+  ```
+
+  A missing file can also have another cause, such as a manual cleanup. Several files are normal when a learner resubmitted a file with a different name.
+
+### Fixed
+
+- **Reviewers saw the old file after a resubmission**: When a learner resubmitted a file with the same name as before, the submission kept showing the earlier file. It now shows the new one. Resubmissions made before upgrading are not corrected, but the newer file is still in the same folder of your private file storage.
+- **Clear message when a submitted file is refused**: A file that is missing or larger than 10 MB now shows the learner what is wrong. It used to cause a server error.
+
+## [7.30.0] - 2026-12-25
+
+### Added
+
+- **Draft organizations**: An organization now has a status, **Draft** or **Published**, so you can prepare it before anyone outside sees it. A draft's organization page and course pages return 404, even if it is set to public. Its public setting is kept and applies once you publish. Existing organizations become published, and new ones are published unless you choose Draft. Run `python manage.py migrate` when you upgrade.
+- **Drafts take no new sign-ups**: Enrolling through the public form, a form embedded on another site or an email to the course is turned off for a draft. Enrollment emails are ignored without a reply and are not picked up after publishing. Members and the organization API can still enroll learners, and learners who already signed up can confirm, get their emails and unsubscribe. Newsletter sign-ups stay open. If you use your own `IMAP_INTERFACE`, add this check to it yourself.
+- **Status in the organization form and list**: Set the status when you create or edit an organization. The organizations page labels drafts and has a filter for published or draft organizations, which works together with the search.
+- **`status` in the platform API**: Organization responses include `status` (`draft` or `published`). You can send it when you create or update an organization, and filter the list with `?status=draft` or `?status=published`.
+
+### Changed
+
+- **`cryptography` 50.0.2 → 51.0.1**: Installs now require `>=51.0.1,<51.1.0`, so `cryptography` is updated when you upgrade. If your project pins an older version, change that pin first.
+- **Development dependencies**: `mypy` 2.4.1 → 2.5.0, `types-qrcode` 8.2.0.20260518 → 8.3.0.20261218 and `@testing-library/jest-dom` 7.0.1 → 8.0.0. `django-email-learning` does not install any of them.
+
+## [7.29.1] - 2026-12-24
+
+### Security
+
+- **Indirect dependencies of the `ai` and `google` extras**: The versions this project is developed and tested with now include the fixes for known vulnerabilities. Upgrading `django-email-learning` does not update these packages in an existing environment, so if you installed either extra, update them yourself. A basic install does not include them.
+  - Both extras: `certifi` 2026.2.25 → 2026.11.20 (critical) and `idna` 3.11 → 3.22 (moderate)
+  - `ai`: `anyio` 4.12.1 → 4.16.0 (critical)
+  - `google`: `oauthlib` 3.3.1 → 4.0.1 (high), `pyasn1` 0.6.4 → 0.6.5 (high), `urllib3` 2.6.3 → 2.8.1 (high) and `requests` 2.32.5 → 2.34.2 (moderate)
+- **Development dependencies**: `virtualenv` 20.35.4 → 21.19.0 (high), `filelock` 3.20.0 → 4.7.0 (moderate), `sqlparse` 0.6.0 → 0.6.1 (moderate) and `pygments` 2.19.2 → 2.21.1 (low). `django-email-learning` does not install any of them, but Django itself uses `sqlparse`, so update it in your own environment too.
+
+## [7.29.0] - 2026-12-24
+
+### Added
+
+- **Welcome screen for new organizations**: Until an organization has a course, its dashboard shows one main action, creating the first course, and the four steps to a first learner. Viewers still see the normal dashboard.
+- **What needs you, at the top of the dashboard**: A list of assignments waiting for review, learners who haven't confirmed their enrollment, and courses that are ready to enable, each with a button to where you handle it. People only see what their role can act on. Unconfirmed learners are listed from 1 to 30 days after they enroll.
+- **Your courses on the dashboard**: The five newest courses, with how many learners have finished. A course without learners links to its next step instead, for example "Enable the course". The enrolled learners total also shows how many joined in the last week.
+- **Help and guides link**: The platform menu links to this package's documentation. Set the new `HELP_URL` setting to your own help page, or to `None` to remove the link.
+- **"Unverified" in the learners filter**: The status filter on the learners page can now show learners who haven't confirmed their enrollment.
+
+### Changed
+
+- **Setup steps lead to a first learner**: The dashboard used to count an empty, disabled course as done. It now lists creating a course, publishing a lesson, enabling the course and enrolling a learner, with a button on the next step. Everyone who can edit courses sees these steps; the organization setup list is only shown to organization admins.
+- **"Create course" on the dashboard opens the form directly**: After you save, it continues to the new course.
+- **Clearer message on disabled courses**: If nothing is published yet, the message on the course page says to publish a lesson first. Viewers are no longer offered to enable the course.
+- **New dashboard sections**: `DASHBOARD.SECTIONS` accepts `needs_attention` and `courses`, and both are in the default list. If you set `SECTIONS` yourself, add them to show the new lists. The welcome screen is part of `setup_progress`.
+
+## [7.28.0] - 2026-12-24
+
+### Added
+
+- **Search on the organizations page**: A search box above the list filters organizations as you type. It matches any part of the name, regardless of case.
+- **Pagination on the organizations page**: The list now shows 20 organizations per page.
+- **Search and pagination in the platform API**: `GET /organizations/` accepts `search`, `page` and `page_size` (default 20, maximum 100). Paginated responses also include `count`, `page`, `page_size`, `total_pages` and `has_more`. Requests without `page` or `page_size` still return every organization.
+
+### Changed
+
+- **"Add an Organization" button moved**: It is now at the end of the search row, and the page goes to the new organization after you create one.
+- **Organizations are always listed in the order they were created**: Before, the order was not guaranteed. This also applies to the organization switcher.
+
+## [7.27.0] - 2026-12-24
+
+### Fixed
+
+- **Enrolling in a course ignored the newsletter subscriber limit**: A learner who opted in to the newsletter while enrolling was subscribed even when the newsletter had reached `NEWSLETTERS.MAX_SUBSCRIBER_PER_NEWSLETTER` (default 500). Now the learner is still enrolled but not subscribed, and a warning is logged. This applies to the public and embedded enrollment forms and the organization API, whose responses are unchanged. Newsletters already over the limit keep their subscribers, but new opt-ins are skipped until there is room.
+
+  If you override `get_max_subscribers()` to set your own limit, add the same override to `EnrollView`, `EmbeddableEnrollView` and the organization API's `EnrollmentsView`. Otherwise enrollments use the limit from the setting.
+
+- **Newsletter settings documentation**: The newsletter page named a setting that doesn't exist, `MAX_SUBSCRIBERS`, and said there was no limit by default. The setting is `MAX_SUBSCRIBER_PER_NEWSLETTER` and defaults to 500.
+
+### Changed
+
+- **Full newsletters are no longer offered when enrolling**: The organization page hides the newsletter checkbox for a course whose newsletter is full. The embedded enrollment form still shows it.
+
+## [7.26.1] - 2026-12-24
+
+### Security
+
+- **Course updates could use another organization's newsletter or IMAP connection**: Fixed a vulnerability where an admin, editor or instructor of one organization could link their course to a newsletter or IMAP connection belonging to another organization. Learners who opted in on that course were then added to the other organization's newsletter. Both are now looked up within the course's own organization. Upgrading is recommended for all users, especially installations with more than one organization. Thanks to [@rix4uni](https://github.com/rix4uni) for the report. (GHSA-p46h-xccv-r9x4)
+
+  Upgrading does not remove links that already exist. This query finds the affected courses:
+
+  ```python
+  from django.db.models import F, Q
+  from django_email_learning.models import Course
+
+  Course.objects.filter(
+      (Q(newsletter__isnull=False) & ~Q(newsletter__organization_id=F("organization_id")))
+      | (Q(imap_connection__isnull=False) & ~Q(imap_connection__organization_id=F("organization_id")))
+  )
+  ```
+
+- **Formula injection in CSV exports**: Fixed a vulnerability where a learner could enroll by email with an address that a spreadsheet would treat as a formula when an admin opened an exported CSV file. In the analytics and newsletter subscriber exports, text that starts like a formula (for example with `=`, `+`, `-` or `@`) now gets a leading `'`. Allow for this if you import these files into another tool. Upgrading is recommended for all users. Thanks to [@nicholaswilliamsons09](https://github.com/nicholaswilliamsons09) for the report. (GHSA-fv79-h2cq-c8pr)
+- **Development dependencies**: `cross-spawn` 7.0.6 → 7.1.2 (critical), `parse5` 8.0.1 → 8.1.1 (high), `zod` 4.3.6 → 4.6.7 (high) and `semver` 6.3.1 → 6.3.2 (moderate) clear all open `npm audit` findings. None of them reaches the served assets or installs of `django-email-learning`.
+
+### Fixed
+
+- **Unknown newsletter or IMAP connection on course update**: The course update API now returns a 409 with an error message instead of a 500 when the given ID does not exist.
+
+### Changed
+
+- **Frontend dependency updates**: `@tiptap` 3.31.3 → 3.35.3, `@mui/material` and `@mui/icons-material` 9.5.0 → 9.6.0, `@mui/lab` 9.0.0-beta.10 → 9.0.0-beta.11, `@mui/x-charts` 9.17.0 → 9.20.0, `@melloware/coloris` 0.25.1 → 0.26.0, the `@fontsource-variable` fonts 5.3.0 → 5.3.2 and `terser` 5.51.3 → 5.51.4.
+- **Python dependency updates**: `qrcode` 8.2 → 8.3.1, `google-auth-oauthlib` 1.5.0 → 1.6.0 and `pytest-env` 1.8.5 → 1.11.2 in `poetry.lock`. The version ranges for installs are unchanged.
+
+## [7.26.0] - 2026-12-23
+
+### Security
+
+- **Stored XSS in assignment submissions**: Fixed a vulnerability where a learner could upload an HTML or SVG file that was served inline and could run scripts in a reviewer's authenticated session. Private files are now served as downloads with `X-Content-Type-Options: nosniff`. Upgrading is recommended for all users. Thanks to [@p-w](https://github.com/p-w) for the report and fix. (GHSA-g7xf-q76j-767j)
+
+## [7.25.1] - 2026-12-19
+
+### Changed
+
+- **Dependency updates**: Updated some Python and JavaScript dependencies. No code changes.
+
 ## [7.25.0] - 2026-11-25
 
 ### Changed

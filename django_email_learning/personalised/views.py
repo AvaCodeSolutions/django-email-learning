@@ -1,14 +1,17 @@
 import io
 import logging
 import uuid
+from datetime import datetime
+from typing import Any
 
 import qrcode
 from django.conf import settings
 from django.core.files.storage import default_storage
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.formats import date_format
 from django.utils.translation import get_language, get_language_info, gettext as _
 from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -17,12 +20,15 @@ from django.views.generic.base import TemplateResponseMixin
 from django_email_learning.models import (
     Certificate,
     ContentDelivery,
+    Course,
     Enrollment,
     EnrollmentStatus,
+    Newsletter,
     Organization,
 )
+from django_email_learning.personalised.language import LearnerLanguageMixin
 from django_email_learning.personalised.serializers import PublicDecisionSerializer, PublicQuizSerializer
-from django_email_learning.services import jwt_service
+from django_email_learning.services import jwt_service, quiz_link_service
 from django_email_learning.services.command_models.unsubscribe_command import (
     UnsubscribeCommand,
 )
@@ -60,13 +66,13 @@ def _logo_context(organization: Organization | None = None) -> dict | None:
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
-class BaseTemplateView(View, TemplateResponseMixin):
+class BaseTemplateView(LearnerLanguageMixin, TemplateResponseMixin):
     def error_response(
         self,
         message: str,
         exception: Exception | None,
         status_code: int = 500,
-        title: str = _("Error"),
+        title: str | None = None,
         organization: Organization | None = None,
     ) -> HttpResponse:
         error_ref = uuid.uuid4().hex
@@ -88,10 +94,13 @@ class BaseTemplateView(View, TemplateResponseMixin):
                         "close_window_message": _("You can now close this window."),
                     },
                 },
-                "page_title": title,
+                "page_title": title or _("Error"),
             },
             status=status_code,
         )
+
+    def decode_token(self, token: str) -> dict:
+        return jwt_service.decode_jwt(token=token)
 
     def get_decoded_token(self, request, token_source: str = "GET") -> dict | HttpResponse:  # type: ignore[no-untyped-def]
         token_data = request.GET if token_source == "GET" else request.POST
@@ -105,7 +114,7 @@ class BaseTemplateView(View, TemplateResponseMixin):
                 title=_("Invalid Link"),
             )
         try:
-            return jwt_service.decode_jwt(token=token)
+            return self.decode_token(token)
         except jwt_service.InvalidTokenException as e:
             return self.error_response(
                 message=_("The link is not valid."),
@@ -199,6 +208,7 @@ class AssignmentPublicView(BaseTemplateView):
                 context={
                     "appContext": {
                         "assignment": assignment_data,
+                        "contentLanguage": enrollment.course.language,
                         "token": token,
                         "csrfToken": request.META.get("CSRF_COOKIE", ""),
                         "apiEndpoint": reverse("django_email_learning:api_personalised:assignment_submission"),
@@ -206,6 +216,12 @@ class AssignmentPublicView(BaseTemplateView):
                         "localeMessages": {
                             "text_submission_label": _("Your Answer"),
                             "file_submission_label": _("Upload Your File"),
+                            "text_submission_required": _("Text submission is required."),
+                            "file_submission_required": _("File submission is required."),
+                            "upload_before_submit": _("Upload your file first, then submit the form."),
+                            "remove_file": _("Remove File"),
+                            "uploading": _("Uploading..."),
+                            "file_upload_error": _("File upload failed."),
                             "submission_success": _("Your assignment has been submitted successfully!"),
                             "submission_error": _(
                                 "An error occurred while submitting your assignment. Please try again later."
@@ -215,6 +231,7 @@ class AssignmentPublicView(BaseTemplateView):
                         },
                     }
                     | self.get_app_context(),
+                    "page_title": assignment.title,
                 }
             )
 
@@ -227,9 +244,12 @@ class AssignmentPublicView(BaseTemplateView):
                         "appContext": {
                             "errorMessage": _("The assignment link has already been used and is not valid anymore."),
                             "localeMessages": {
+                                "error": _("Error"),
                                 "close_window_message": _("You can now close this window!"),
                             },
                         }
+                        | self.get_app_context(),
+                        "page_title": _("Invalid Assignment"),
                     }
                 )
             return self.error_response(
@@ -298,6 +318,7 @@ class DecisionPublicView(BaseTemplateView):
             context={
                 "appContext": {
                     "decision": PublicDecisionSerializer.model_validate(decision).model_dump(),
+                    "contentLanguage": delivery.enrollment.course.language,
                     "token": token,
                     "csrfToken": request.META.get("CSRF_COOKIE", ""),
                     "apiEndpoint": reverse("django_email_learning:api_personalised:decision_submission"),
@@ -318,6 +339,9 @@ class DecisionPublicView(BaseTemplateView):
 class QuizPublicView(BaseTemplateView):
     template_name = "personalised/quiz_public.html"
 
+    def decode_token(self, token: str) -> dict:
+        return quiz_link_service.decode_quiz_token(token)
+
     def get(self, request, *args, **kwargs) -> HttpResponse:  # type: ignore[no-untyped-def]
         token_and_decoded = self.get_token_and_decoded_token(request)
         if isinstance(token_and_decoded, HttpResponse):
@@ -331,7 +355,7 @@ class QuizPublicView(BaseTemplateView):
                 hash_value=decoded_token["delivery_hash"],
             )
             enrollment = delivery.enrollment
-            if enrollment.status != EnrollmentStatus.ACTIVE:
+            if not quiz_link_service.is_open(delivery):
                 return self.error_response(
                     message=_("This quiz is no longer valid."),
                     exception=ValueError("Enrollment is not active"),
@@ -361,6 +385,7 @@ class QuizPublicView(BaseTemplateView):
                 context={
                     "appContext": {
                         "quiz": quiz_data,
+                        "contentLanguage": enrollment.course.language,
                         "token": token,
                         "csrfToken": request.META.get("CSRF_COOKIE", ""),
                         "apiEndpoint": reverse("django_email_learning:api_personalised:quiz_submission"),
@@ -383,6 +408,9 @@ class QuizPublicView(BaseTemplateView):
                             "cancel": _("Cancel"),
                             "submit": _("Submit"),
                             "try_again": _("Try Again"),
+                            "your_answer": _("Your Answer"),
+                            "correct_answer": _("Correct answer"),
+                            "submission_error": _("An error occurred while sending data. Please try again later."),
                             "close_window_message": _("You can now close this window!"),
                             "non_blocking_quiz_caption": _(
                                 "This quiz is for practice and does not affect your course progress."
@@ -391,6 +419,7 @@ class QuizPublicView(BaseTemplateView):
                         },
                     }
                     | self.get_app_context(),
+                    "page_title": quiz.title,
                 }
             )
 
@@ -405,7 +434,8 @@ class QuizPublicView(BaseTemplateView):
                             "localeMessages": {
                                 "error": _("Error"),
                             },
-                        },
+                        }
+                        | self.get_app_context(),
                         "page_title": _("Quiz Link Expired"),
                     },
                     status=410,
@@ -447,6 +477,7 @@ class CertificateFormView(BaseTemplateView):
                     },
                 }
                 | self.get_app_context(),
+                "page_title": _("Certificate of Completion"),
             }
         )
 
@@ -626,8 +657,25 @@ class UnsubscribeView(BaseTemplateView):
         return response
 
 
+def _issue_date(issued_at: datetime) -> str:
+    if (get_language() or "en").startswith("en"):
+        return date_format(issued_at, "F d, Y")
+    return date_format(issued_at, "DATE_FORMAT")
+
+
 class CertificateView(BaseTemplateView):
     template_name = "personalised/certificate.html"
+
+    def get_language_source(self, request: HttpRequest, **kwargs: Any) -> Course | Newsletter | None:
+        id_parts = kwargs.get("certificate_number", "").split("-")
+        if len(id_parts) != 4 or not id_parts[2].isdecimal():
+            return None
+        certificate = (
+            Certificate.objects.select_related("enrollment__course")
+            .filter(id=id_parts[2], random_suffix=id_parts[3])
+            .first()
+        )
+        return certificate.enrollment.course if certificate else None
 
     def get(self, request, *args, **kwargs) -> HttpResponse:  # type: ignore[no-untyped-def]
         certificate_number = kwargs.get("certificate_number")
@@ -686,7 +734,7 @@ class CertificateView(BaseTemplateView):
                 "appContext": {
                     "name": certificate.name_on_certificate,
                     "courseTitle": certificate.enrollment.course.title,
-                    "issueDate": certificate.issued_at.strftime("%B %d, %Y"),
+                    "issueDate": _issue_date(certificate.issued_at),
                     "certificateNumber": certificate_number,
                     "customFields": certificate.custom_fields or [],
                     "organizationName": certificate.enrollment.course.organization.name,

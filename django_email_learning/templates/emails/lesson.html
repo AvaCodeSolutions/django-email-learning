@@ -1,6 +1,7 @@
 
 {% extends "emails/base.html" %}
 {% load i18n %}
+{% load learner_emails %}
 {% load static %}
 
 {% block extra_styles %}
@@ -31,7 +32,7 @@
     }
 
     .course-progress-header strong {
-        color: #636eec;
+        color: #5762ea;
         font-size: 14px;
     }
 
@@ -47,7 +48,7 @@
 
     .course-progress-fill {
         height: 7px;
-        background-color: #636eec;
+        background-color: #5762ea;
         font-size: 0;
         line-height: 0;
     }
@@ -62,7 +63,7 @@
         height: 38px;
         background-color: #eceeff;
         border-radius: 8px;
-        color: #636eec;
+        color: #5762ea;
         font-size: 20px;
         line-height: 38px;
         text-align: center;
@@ -98,9 +99,11 @@
 
 
 {% block content %}
-    <h2 class="email-title">{{ lesson.title }}</h2>
+    <h2 class="email-title"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ lesson.title }}</h2>
 
+    <div{% if content_language %} lang="{{ content_language }}"{% endif %}>
     {{ lesson_content|safe }}
+    </div>
 
     {% if progress is not None or next_content %}
         <div class="course-navigation">
@@ -131,7 +134,7 @@
                         <tr>
                             <td width="{{ progress }}%"
                                 class="course-progress-fill"
-                                style="width: {{ progress }}%; background-color: #636eec;">
+                                style="width: {{ progress }}%; background-color: #5762ea;">
                                 &nbsp;
                             </td>
                             <td style="font-size: 0; line-height: 0;">
@@ -169,18 +172,18 @@
                                             valign="middle"
                                             width="38"
                                             height="38"
-                                            style="width: 38px; height: 38px; color: #636eec; font-size: 20px; line-height: 38px;">
+                                            style="width: 38px; height: 38px; color: #5762ea; font-size: 20px; line-height: 38px;">
 
                                             {% if next_content.lesson %}
-                                                &#9993;
+                                                <span aria-hidden="true">&#9993;</span>
                                             {% elif next_content.quiz %}
-                                                &#10003;
+                                                <span aria-hidden="true">&#10003;</span>
                                             {% elif next_content.assignment %}
-                                                &#9998;
+                                                <span aria-hidden="true">&#9998;</span>
                                             {% elif next_content.decision %}
-                                                &#9095;
+                                                <span aria-hidden="true">&#9095;</span>
                                             {% elif next_content.gate %}
-                                                &#128274;
+                                                <span aria-hidden="true">&#128274;</span>
                                             {% endif %}
 
                                         </td>
@@ -198,7 +201,7 @@
                                     {% translate "COMING UP NEXT" %}
                                 </div>
 
-                                <div class="next-content-title"
+                                <div class="next-content-title"{% if content_language %} lang="{{ content_language }}"{% endif %}
                                      style="font-size: 15px; line-height: 1.4; font-weight: bold; color: #20243a; padding-bottom: 4px;">
 
                                     {% if next_content.lesson %}
@@ -239,7 +242,7 @@
     {% endif %}
 
     <p class="email-muted-note">
-        {% blocktranslate %}If you wish to unsubscribe from this course, please <a href="{{ unsubscribe_link }}" class="color-brand" style="text-decoration: none;">click here</a>{% endblocktranslate %}.
+        {% unsubscribe_sentence unsubscribe_link %}
 
         {% if support_imap_interface %}
             {% blocktranslate %}Alternatively, you can also send an email with the subject <b>drop {{ course_slug }}</b> to {{ imap_email_address }}.{% endblocktranslate %}

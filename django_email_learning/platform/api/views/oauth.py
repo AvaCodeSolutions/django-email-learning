@@ -88,9 +88,14 @@ class OauthGroupEnrollment(View):
         session_request = CreateSessionRequest(handler=handler_payload)
         handler = session_request.model_validate(obj=session_request).handler
 
+        # The session names the course, the URL names the organization the caller was
+        # authorized for; they have to agree.
+        course = Course.objects.filter(id=handler.course_id, organization_id=kwargs["organization_id"]).first()
+        if not course:
+            return JsonResponse({"error": "Course not found"}, status=404)
+
         try:
             users = handler.get_users_to_enroll(groups=serializer.groups)
-            course = Course.objects.get(id=handler.course_id)
             for user in users:
                 try:
                     EnrollCommand(

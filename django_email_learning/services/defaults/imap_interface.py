@@ -43,6 +43,10 @@ class ImapInterface(ImapInterfaceProtocol):
     def _enroll(self, email: str, argument: str, imap_connection: ImapConnection) -> None:
         logger.info(f"Enrolling {email} with argument '{argument}'")
 
+        if not imap_connection.organization.is_active:
+            logger.warning(f"Enrollment by email ignored: organization {imap_connection.organization.id} is inactive")
+            return
+
         try:
             Course.objects.get(
                 slug__iexact=argument,

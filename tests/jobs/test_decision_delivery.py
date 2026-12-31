@@ -135,6 +135,8 @@ def test_the_decision_reminder_links_back_to_the_question(decision_schedule):
 
 
 def test_a_missed_decision_deadline_moves_the_learner_on_instead_of_deactivating(decision_schedule):
+    decision_schedule.status = DeliveryStatus.DELIVERED
+    decision_schedule.save()
     delivery = decision_schedule.delivery
     delivery.valid_until = timezone.now() - timedelta(hours=1)
     delivery.save()

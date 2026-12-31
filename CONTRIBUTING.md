@@ -9,7 +9,6 @@ Contributions of all kinds are welcome. Whether you're fixing a bug, improving d
 ## Where to Start
 
 - Browse [good first issues](https://github.com/AvaCodeSolutions/django-email-learning/labels/good%20first%20issue) if you're new to the project
-- Check the [project roadmap](https://github.com/orgs/AvaCodeSolutions/projects/5/views/3) to see what's planned
 - Join a [Discussion](https://github.com/AvaCodeSolutions/django-email-learning/discussions) to propose ideas or ask questions before opening a PR
 - Comment on an existing [issue](https://github.com/AvaCodeSolutions/django-email-learning/issues) to share context or claim it
 

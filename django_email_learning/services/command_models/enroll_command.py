@@ -33,6 +33,7 @@ from django_email_learning.services.enrollment_emails import (
     send_enrollment_email,
     verification_email_context,
 )
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.utils import mask_email
 
@@ -127,32 +128,33 @@ class EnrollCommand(AbstractCommand):
 
         # Send verification email
 
-        template_context = {
-            **verification_email_context(enrollment),
-            "track_open_url": enrollment_email_open_url(enrollment),
-        }
-        subject = _("Verify your enrollment")
-        body = render_to_string(
-            "emails/enrollment_verification.txt",
-            template_context,
-        )
+        with language_of(course):
+            template_context = {
+                **verification_email_context(enrollment),
+                "track_open_url": enrollment_email_open_url(enrollment),
+            }
+            subject = _("Verify your enrollment")
+            body = render_to_string(
+                "emails/enrollment_verification.txt",
+                template_context,
+            )
 
-        to_emails = [self.email]
+            to_emails = [self.email]
 
-        html_content = render_to_string(
-            "emails/enrollment_verification.html",
-            template_context,
-        )
+            html_content = render_to_string(
+                "emails/enrollment_verification.html",
+                template_context,
+            )
 
-        # TODO: Add AMP content/type to activate directly in email clients that support it
+            # TODO: Add AMP content/type to activate directly in email clients that support it
 
-        email = EmailMultiAlternatives(
-            subject=subject,
-            body=body,
-            from_email=email_sender_service.from_email_for_course(course),
-            to=to_emails,
-        )
-        email.attach_alternative(html_content, "text/html")
+            email = EmailMultiAlternatives(
+                subject=subject,
+                body=body,
+                from_email=email_sender_service.from_email_for_course(course),
+                to=to_emails,
+            )
+            email.attach_alternative(html_content, "text/html")
         email_sender_service.send(email)
         enrollment.enrollment_email_type = "verification"
         enrollment.save(update_fields=["enrollment_email_type"])

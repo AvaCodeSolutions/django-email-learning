@@ -341,7 +341,9 @@ class FileView(View):
         return JsonResponse({"message": "File deleted successfully"}, status=200)
 
 
-@method_decorator(is_an_organization_member(allow_active_org_fallback=True), name="post")
+# Changes only the session. A member of an inactive organization has to be able to
+# switch to another one.
+@method_decorator(is_an_organization_member(allow_active_org_fallback=True, allow_inactive=True), name="post")
 class UpdateSessionView(View):
     def post(self, request, *args, **kwargs) -> JsonResponse:  # type: ignore[no-untyped-def]
         try:

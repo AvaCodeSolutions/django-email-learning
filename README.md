@@ -43,6 +43,7 @@ Email-based learning takes a different approach: deliver learning experiences th
 Django Email Learning provides the core components for building an email-based learning platform.
 
 - **Courses and lessons:** Organize educational content into structured courses and learning journeys.
+- **Multi-track courses:** Split a course into [several tracks](https://django-email-learning.readthedocs.io/en/latest/platform/branching.html), so learners follow different paths depending on their quiz results or answers.
 - **Automated content delivery:** Schedule lessons and quizzes based on configurable timing rules.
 - **Quizzes and assessments:** Deliver quizzes and collect learner responses.
 - **Progress tracking:** Track learner progress and automate transitions between course steps.

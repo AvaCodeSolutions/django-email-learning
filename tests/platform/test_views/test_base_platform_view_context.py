@@ -148,6 +148,46 @@ def test_active_organization_brand_color_reflects_custom_value(db, users):
     assert response.context["appContext"]["activeOrganizationBrandColor"] == "#112233"
 
 
+def test_organization_timezone_defaults_to_the_projects(db, users, settings):
+    settings.TIME_ZONE = "Europe/London"
+    client = Client()
+    client.force_login(users["organization_admin"])
+
+    assert client.get(get_url()).context["appContext"]["organizationTimezone"] == "Europe/London"
+
+
+def test_organization_timezone_follows_the_active_organization(db, users):
+    Organization.objects.filter(id=1).update(timezone="Europe/Amsterdam")
+    other = Organization.objects.create(name="Other", timezone="Asia/Tokyo")
+    client = Client()
+    client.force_login(users["superadmin"])
+
+    def switch_to(organization_id):
+        session = client.session
+        session["active_organization_id"] = str(organization_id)
+        session.save()
+        return client.get(get_url()).context["appContext"]["organizationTimezone"]
+
+    assert switch_to(1) == "Europe/Amsterdam"
+    assert switch_to(other.id) == "Asia/Tokyo"
+
+
+def test_organization_timezone_is_that_of_the_organization_a_page_is_about(db, users):
+    other = Organization.objects.create(name="Other", timezone="Asia/Tokyo")
+    client = Client()
+    client.force_login(users["superadmin"])
+    session = client.session
+    session["active_organization_id"] = "1"
+    session.save()
+
+    url = reverse("django_email_learning:platform:organization_detail_view", kwargs={"organization_id": other.id})
+    app_context = client.get(url).context["appContext"]
+
+    assert app_context["organizationTimezone"] == "Asia/Tokyo"
+    assert app_context["defaultTimezone"] == "UTC"
+    assert "Europe/Amsterdam" in app_context["timezoneChoices"]
+
+
 def test_newsletters_feature_absent_when_setting_falsy(db, users, settings):
     settings.DJANGO_EMAIL_LEARNING = {
         **settings.DJANGO_EMAIL_LEARNING,
@@ -359,3 +399,56 @@ def test_custom_logo_mark_urls_are_none_when_mark_not_set(db, users, monkeypatch
     custom_logo = response.context["appContext"]["customLogo"]
     assert custom_logo["markLight"] is None
     assert custom_logo["markDark"] is None
+
+
+def _set_inactive(organization_id=1) -> None:
+    Organization.objects.filter(id=organization_id).update(status=Organization.Status.INACTIVE)
+
+
+def test_inactive_organization_is_read_only_for_its_admin(org_admin_client, settings):
+    settings.DJANGO_EMAIL_LEARNING = {
+        **settings.DJANGO_EMAIL_LEARNING,
+        "INACTIVE_ORGANIZATION_URL": "https://example.com/plans/",
+    }
+    _set_inactive()
+
+    context = org_admin_client.get(get_url()).context["appContext"]
+
+    assert context["organizationLocked"] is True
+    assert context["userRole"] == "viewer"
+    assert context["isOrganizationAdmin"] is True
+    assert context["canChangeOrganizationStatus"] is False
+    assert context["inactiveOrganizationUrl"] == "https://example.com/plans/"
+
+
+def test_inactive_organization_is_not_locked_for_platform_admins(platform_admin_client, superadmin_client):
+    _set_inactive()
+    for client in (platform_admin_client, superadmin_client):
+        context = client.get(get_url()).context["appContext"]
+        assert context["organizationLocked"] is False
+        assert context["userRole"] == "admin"
+        assert context["canChangeOrganizationStatus"] is True
+
+
+def test_lock_follows_the_organization_of_the_page(org_admin_client, users):
+    other = Organization.objects.create(name="Other", status=Organization.Status.INACTIVE)
+    OrganizationUser.objects.create(user=users["organization_admin"], organization=other, role="admin")
+
+    def is_locked(organization_id):
+        url = reverse("django_email_learning:platform:organization_detail_view", args=[organization_id])
+        return org_admin_client.get(url).context["appContext"]["organizationLocked"]
+
+    assert is_locked(1) is False
+    assert is_locked(other.id) is True
+
+
+def test_new_session_starts_in_an_active_organization(users):
+    active = Organization.objects.create(name="Active one")
+    OrganizationUser.objects.create(user=users["editor_user"], organization=active, role="editor")
+    _set_inactive()
+    client = Client()
+    client.force_login(users["editor_user"])
+
+    client.get(get_url())
+
+    assert client.session["active_organization_id"] == str(active.id)

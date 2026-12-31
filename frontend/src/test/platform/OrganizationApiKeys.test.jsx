@@ -264,7 +264,7 @@ describe('Organization API keys tab', () => {
     await user.click(screen.getByRole('button', { name: 'Create API Key' }));
 
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0].expires_at).toBe('2027-01-01T00:00:00Z');
+    expect(posted[0].expires_at).toBe('2027-01-01T00:00:00.000Z');
   });
 
   it('confirms before revoking', async () => {

@@ -23,15 +23,18 @@ import Typography from '@mui/material/Typography';
 import DeleteIcon from '@mui/icons-material/Delete';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import apiClient from '../../src/apiClient.js';
+import { formatDateTime } from '../../src/dateTime.js';
 import render, { useAppContext } from '../../src/render.jsx';
 import { sanitizeEndpointUrl, sanitizeUrl } from '../../src/sanitizeUrl.js';
 
 const PAGE_SIZE = 30;
 
 function NewsletterSubscribers() {
-    const { newsletterId, newsletterTitle, organizationId, localeMessages, isOrganizationAdmin, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl } = useAppContext();
+    const { newsletterId, newsletterTitle, organizationId, localeMessages, isOrganizationAdmin, organizationLocked, organizationTimezone, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
+
+    const canDelete = isOrganizationAdmin && !organizationLocked;
 
     const [subscribers, setSubscribers] = useState([]);
     const [count, setCount] = useState(0);
@@ -67,11 +70,6 @@ function NewsletterSubscribers() {
             })
             .catch(err => console.error('Error deleting subscriber:', err))
             .finally(() => setDeleting(false));
-    };
-
-    const formatDate = (isoString) => {
-        if (!isoString) return '—';
-        return new Date(isoString).toLocaleString();
     };
 
     const totalPages = Math.ceil(count / PAGE_SIZE);
@@ -115,13 +113,13 @@ function NewsletterSubscribers() {
                                     <TableCell>{localeMessages['email']}</TableCell>
                                     <TableCell>{localeMessages['subscribed_at']}</TableCell>
                                     <TableCell>{localeMessages['status']}</TableCell>
-                                    {isOrganizationAdmin && <TableCell align="right">{localeMessages['actions']}</TableCell>}
+                                    {canDelete && <TableCell align="right">{localeMessages['actions']}</TableCell>}
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {subscribers.length === 0 && !loading ? (
                                     <TableRow>
-                                        <TableCell colSpan={isOrganizationAdmin ? 4 : 3} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                                        <TableCell colSpan={canDelete ? 4 : 3} align="center" sx={{ py: 4, color: 'text.secondary' }}>
                                             {localeMessages['no_subscribers']}
                                         </TableCell>
                                     </TableRow>
@@ -129,7 +127,7 @@ function NewsletterSubscribers() {
                                     subscribers.map(sub => (
                                         <TableRow key={sub.id} hover>
                                             <TableCell>{sub.email}</TableCell>
-                                            <TableCell>{formatDate(sub.subscribed_at)}</TableCell>
+                                            <TableCell>{formatDateTime(sub.subscribed_at, organizationTimezone, '—')}</TableCell>
                                             <TableCell>
                                                 <Chip
                                                     size="small"
@@ -138,7 +136,7 @@ function NewsletterSubscribers() {
                                                     variant={sub.is_confirmed ? 'filled' : 'outlined'}
                                                 />
                                             </TableCell>
-                                            {isOrganizationAdmin && (
+                                            {canDelete && (
                                                 <TableCell align="right">
                                                     <IconButton size="small" color="error" onClick={() => setPendingDelete(sub)} aria-label={localeMessages['delete']}>
                                                         <DeleteIcon fontSize="small" />

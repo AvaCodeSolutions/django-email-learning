@@ -2,9 +2,11 @@
 {% load i18n %}
 
 {% block content %}
-<h2 class="email-title">{{ subject }}</h2>
+<h2 class="email-title"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ subject }}</h2>
 
+<div{% if content_language %} lang="{{ content_language }}"{% endif %}>
 {{ body|safe }}
+</div>
 
 <div class="email-divider-note centered">
     {% if social_links %}

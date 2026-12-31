@@ -11,6 +11,7 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import get_language, get_language_info, gettext as _
 from django.views.generic import TemplateView
 
+from django_email_learning.decorators import user_is_platform_admin
 from django_email_learning.models import (
     Organization,
     OrganizationUser,
@@ -23,6 +24,7 @@ from django_email_learning.services.email_sender_service import email_sender_ser
 
 DJANGO_EMAIL_LEARNING_SETTINGS: dict = getattr(settings, "DJANGO_EMAIL_LEARNING", {})
 AI_CONFIGURATIONS: dict = DJANGO_EMAIL_LEARNING_SETTINGS.get("AI", {})
+DEFAULT_HELP_URL = "https://django-email-learning.readthedocs.io/en/latest/"
 QUIZ_DEFAULTS: dict = DJANGO_EMAIL_LEARNING_SETTINGS.get("QUIZ_DEFAULTS", {})
 
 
@@ -76,6 +78,14 @@ class BasePlatformView(TemplateView):
             )
             role = active_org_user.role
 
+        # A page can be about another organization than the active one, and it is that
+        # organization's status that decides what can be done on the page.
+        page_organization_id = self.kwargs.get("organization_id", active_organization_id)
+        is_platform_admin = user_is_platform_admin(self.request.user)
+        page_organization = Organization.objects.filter(id=page_organization_id).first() or active_organization
+        inactive_organization = None if page_organization.is_active else page_organization
+        organization_locked = inactive_organization is not None and not is_platform_admin
+
         current_lang_code = get_language()
         lang_info = get_language_info(current_lang_code)
 
@@ -112,7 +122,15 @@ class BasePlatformView(TemplateView):
                     .get("STYLE_URL"),
                 },
                 "navbarCustomComponents": [],
-                "userRole": role,
+                # The pages show a viewer everything read-only, which is all that anyone
+                # may do in a locked organization.
+                "userRole": "viewer" if organization_locked else role,
+                "organizationLocked": organization_locked,
+                "inactiveOrganizationUrl": getattr(settings, "DJANGO_EMAIL_LEARNING", {}).get(
+                    "INACTIVE_ORGANIZATION_URL"
+                ),
+                "canChangeOrganizationStatus": is_platform_admin,
+                "organizationTimezone": page_organization.effective_timezone,
                 # Buttons in the content editor are drawn in it, as they will be in the email.
                 "brandColor": active_organization.brand_color,
                 "currentUserId": self.request.user.id if self.request.user.is_authenticated else None,
@@ -159,6 +177,7 @@ class BasePlatformView(TemplateView):
                     )
                 ),
                 "organizationIsPublic": active_organization.is_public,
+                "helpUrl": getattr(settings, "DJANGO_EMAIL_LEARNING", {}).get("HELP_URL", DEFAULT_HELP_URL),
                 "activeOrganizationBrandColor": active_organization.brand_color,
                 "platformFromEmail": email_sender_service.from_email,
                 "organizationFromEmailPreview": organization_from_email_preview,
@@ -170,9 +189,15 @@ class BasePlatformView(TemplateView):
                     "learners": _("Learners"),
                     "analytics": _("Analytics"),
                     "settings": _("Settings"),
+                    "help_and_guides": _("Help and guides"),
                     "api_keys": _("API Keys"),
                     "content_delivery_job": _("Content Delivery Job"),
                     "last_run": _("Last Run:"),
+                    "organization_inactive_message": _(
+                        "%(name)s is inactive. You can view its data, but not change it."
+                    )
+                    % {"name": inactive_organization.name if inactive_organization else ""},
+                    "organization_inactive_link": _("Learn more"),
                     "never_run": _("This job has never been executed."),
                     "content_delivery_tooltip": _(
                         "This job should run on a regular schedule to ensure timely content delivery."
@@ -241,7 +266,8 @@ class BasePlatformView(TemplateView):
             del self.request.session["active_organization_id"]
             org = None
 
-        member = self.request.user.memberships.first()  # type: ignore[union-attr]
+        memberships = self.request.user.memberships  # type: ignore[union-attr]
+        member = memberships.filter(organization__status=Organization.Status.ACTIVE).first() or memberships.first()
         logging.debug(f"User memberships: {member}")
         if member:
             org = member.organization

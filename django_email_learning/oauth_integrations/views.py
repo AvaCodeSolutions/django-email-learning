@@ -7,7 +7,7 @@ from django.utils.translation import get_language, get_language_info, gettext as
 from django.views import View
 from pydantic import ValidationError
 
-from django_email_learning.apps import PLATFORM_ADMIN_GROUP_NAME
+from django_email_learning.decorators import refuse_change_to_inactive_organization, user_is_platform_admin
 from django_email_learning.models import Course, Organization, OrganizationUser
 from django_email_learning.personalised.views import _logo_context
 from django_email_learning.services.jwt_service import (
@@ -55,9 +55,7 @@ def _command_result_response(  # type: ignore[no-untyped-def]
 
 
 def _has_oauth_session_access(user, organization_id: int) -> bool:  # type: ignore[no-untyped-def]
-    if user.is_superuser:
-        return True
-    if user.groups.filter(name=PLATFORM_ADMIN_GROUP_NAME).exists():
+    if user_is_platform_admin(user):
         return True
     return OrganizationUser.objects.filter(
         user=user,
@@ -92,6 +90,10 @@ class SessionsView(OAuthSessionRequestMixin, View):
 
             if not _has_oauth_session_access(request.user, course.organization_id):
                 return JsonResponse({"error": "Forbidden"}, status=403)
+
+            refusal = refuse_change_to_inactive_organization(request, course.organization_id)
+            if refusal:
+                return refusal
 
         temp_session = Session.objects.create(jwt_token="pending")
         authorization_url = handler.get_authorization_url(temp_session.session_id)

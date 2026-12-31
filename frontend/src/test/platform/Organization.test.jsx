@@ -101,6 +101,18 @@ describe('Organization', () => {
     await waitFor(() => expect(screen.getByLabelText(/Name/)).toHaveValue('Acme Corp'));
   });
 
+  it('offers its admin no changes while the organization is locked', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Organization />, {
+      appContext: { ...baseAppContext, isOrganizationAdmin: true, organizationLocked: true, availableFeatures: ['can_add_member'] },
+    });
+
+    await waitFor(() => expect(screen.getByLabelText(/Name/)).toBeDisabled());
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Members/i }));
+    expect(await screen.findByRole('button', { name: 'Add User' })).toBeDisabled();
+  });
+
   it('opens the tab named in the tab query string', async () => {
     window.history.replaceState({}, '', '/organizations/1/?tab=members');
     renderWithProviders(<Organization />, {
@@ -231,14 +243,17 @@ describe('Organization', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('hides the public page link for a private organization', async () => {
-    const privateOrganization = { ...organization, is_public: false };
+  it.each([
+    ['private', { is_public: false }],
+    ['inactive', { status: 'inactive' }],
+  ])('hides the public page link for a %s organization', async (_, overrides) => {
+    const hiddenOrganization = { ...organization, ...overrides };
     global.fetch.mockImplementation((url) => {
       if (url.includes('/users/')) {
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ organization_users: [] }) });
       }
       if (url.endsWith('/organizations/1/')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve(privateOrganization) });
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(hiddenOrganization) });
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     });

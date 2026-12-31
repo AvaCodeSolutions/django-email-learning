@@ -72,13 +72,15 @@ class EmailSenderService:
         return self._absolute_url(static(path))
 
     def organization_footer_context(self, course: "Course") -> dict:
-        """Template context for the optional organization footer on a course's
-        HTML emails. When ``course.show_organization_footer`` is off, only the
-        ``org_footer_enabled`` flag is meaningful and nothing else is loaded.
+        """Template context shared by a course's HTML emails: the language its content is
+        written in, and the optional organization footer. When
+        ``course.show_organization_footer`` is off, only the ``org_footer_enabled``
+        flag of the footer is meaningful and nothing else is loaded.
         """
         organization = course.organization
         enabled = course.show_organization_footer
         return {
+            "content_language": course.language,
             "org_footer_enabled": enabled,
             "org_footer_name": organization.name,
             "org_footer_logo_url": self._absolute_url(organization.logo.url) if enabled and organization.logo else None,

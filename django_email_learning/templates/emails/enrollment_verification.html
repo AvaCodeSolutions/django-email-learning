@@ -21,7 +21,7 @@
 
         {% if support_imap_interface %}
         <div class="email-panel border-brand">
-            <h4 class="color-brand" style="margin-top: 0;">{% translate "Alternative Verification Method" %}</h4>
+            <h2 class="color-brand" style="margin-top: 0; font-size: 16px;">{% translate "Alternative Verification Method" %}</h2>
             <p class="email-paragraph" style="margin-bottom: 15px;">
                 {% blocktranslate %}You can also verify your email by sending an email to <strong style="color: #495057;">{{ imap_email_address }}</strong>{% endblocktranslate %}
                 {% blocktranslate %}The subject line should start with <b>verify {{ verification_code }}</b>{% endblocktranslate %}

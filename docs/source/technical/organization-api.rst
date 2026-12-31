@@ -226,7 +226,8 @@ Responses:
 * ``201`` — enrolled, with the created enrollment in the body; its ``status``
   is ``active``, or ``unverified`` when ``verified`` was ``false``
 * ``200`` ``{"status": "already_enrolled"}`` — a non-deactivated enrollment already exists
-* ``403`` — the email is blocked, or the organization is at its learner cap
+* ``403`` — the email is blocked, or the organization is at its learner cap or
+  :doc:`inactive <../platform/organizations>`
 * ``404`` — no such enabled course in this organization
 * ``500`` — the enrollment could not be completed; nothing was created, so the
   request is safe to retry
@@ -234,7 +235,8 @@ Responses:
 ``subscribe_to_newsletter`` opts the learner into the course's linked
 newsletter, if it has one. The subscription is confirmed along with the
 enrollment: immediately for a verified one, and when the learner follows the
-verification link otherwise.
+verification link otherwise. If the newsletter has reached its maximum number of
+subscribers, the learner is enrolled without being subscribed.
 
 The created enrollment includes ``waiting_at_gate``: the key of the gate the
 learner is waiting at, or ``null``. An unverified enrollment in a course with an

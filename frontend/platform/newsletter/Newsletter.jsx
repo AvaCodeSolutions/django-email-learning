@@ -36,6 +36,7 @@ import ContentEditor from '../../src/components/ContentEditor.jsx';
 import EmbedCodeBlock from '../../src/components/EmbedCodeBlock.jsx';
 import { sanitizeComponentHtml } from '../../src/sanitizeHtml.js';
 import apiClient from '../../src/apiClient.js';
+import { formatDateTime, fromDateTimeInputValue, supportedTimeZone, toDateTimeInputValue } from '../../src/dateTime.js';
 import render, { useAppContext } from '../../src/render.jsx';
 import { getReadableTextColor } from '../../src/utils.js';
 import { sanitizeEndpointUrl, sanitizeImageUrl, sanitizeUrl } from '../../src/sanitizeUrl.js';
@@ -54,25 +55,20 @@ const VisuallyHiddenInput = styled('input')({
     width: 1,
 });
 
-function toLocalDatetimeValue(isoString) {
-    if (!isoString) return '';
-    const d = new Date(isoString);
-    const pad = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// The next full hour on the organization's clock, which in some timezones is not the
+// next full hour in UTC.
+function defaultScheduledAt(timezone) {
+    const inAnHour = toDateTimeInputValue(Date.now() + 60 * 60 * 1000, timezone);
+    return `${inAnHour.slice(0, -2)}00`;
 }
 
-function defaultScheduledAt() {
-    const d = new Date();
-    d.setHours(d.getHours() + 1, 0, 0, 0);
-    return toLocalDatetimeValue(d.toISOString());
-}
-
-function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organizationId, localeMessages, apiBaseUrl, direction }) {
+function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organizationId, localeMessages, apiBaseUrl, direction, timezone, readOnly }) {
     const isEdit = Boolean(sendout);
     const [subject, setSubject] = useState('');
     const [body, setBody] = useState('');
     const [scheduledAt, setScheduledAt] = useState('');
-    const [originalScheduledAt, setOriginalScheduledAt] = useState('');
+    // As the API returned it, so that saving without changing the date keeps it exactly.
+    const [originalScheduledAt, setOriginalScheduledAt] = useState(null);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -93,16 +89,16 @@ function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organi
                 .then(data => {
                     setSubject(data.subject);
                     setBody(data.body);
-                    setScheduledAt(toLocalDatetimeValue(data.scheduled_at));
-                    setOriginalScheduledAt(toLocalDatetimeValue(data.scheduled_at));
+                    setScheduledAt(toDateTimeInputValue(data.scheduled_at, timezone));
+                    setOriginalScheduledAt(data.scheduled_at);
                 })
                 .catch(() => setError(localeMessages['sendout_create_error']))
                 .finally(() => setLoading(false));
         } else {
             setSubject('');
             setBody('');
-            setScheduledAt(defaultScheduledAt());
-            setOriginalScheduledAt('');
+            setScheduledAt(defaultScheduledAt(timezone));
+            setOriginalScheduledAt(null);
             setError('');
         }
     }, [open, sendout]);
@@ -112,12 +108,14 @@ function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organi
         if (!body.trim()) { setError(localeMessages['sendout_body_required']); return; }
         if (!scheduledAt) { setError(localeMessages['sendout_scheduled_at_required']); return; }
         // An existing sendout may keep its original date; any new or changed date must be in the future.
-        if (scheduledAt !== originalScheduledAt && new Date(scheduledAt) <= new Date()) {
+        const isUnchanged = originalScheduledAt && scheduledAt === toDateTimeInputValue(originalScheduledAt, timezone);
+        const scheduledDate = isUnchanged ? new Date(originalScheduledAt) : fromDateTimeInputValue(scheduledAt, timezone);
+        if (!isUnchanged && scheduledDate <= new Date()) {
             setError(localeMessages['sendout_scheduled_at_in_past']);
             return;
         }
         setSaving(true);
-        const payload = { subject, body, scheduled_at: new Date(scheduledAt).toISOString() };
+        const payload = { subject, body, scheduled_at: isUnchanged ? originalScheduledAt : scheduledDate.toISOString() };
         const req = isEdit
             ? apiClient.patch(`${apiBaseUrl}/organizations/${organizationId}/newsletters/${newsletterId}/sendouts/${sendout.id}/`, payload)
             : apiClient.post(`${apiBaseUrl}/organizations/${organizationId}/newsletters/${newsletterId}/sendouts/`, payload);
@@ -241,8 +239,9 @@ function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organi
                         onChange={e => setScheduledAt(e.target.value)}
                         fullWidth
                         required
+                        helperText={(localeMessages['sendout_timezone_helper_text'] || "In the organization's timezone, TIMEZONE.").replace('TIMEZONE', supportedTimeZone(timezone))}
                         sx={{ mb: 2 }}
-                        slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: toLocalDatetimeValue(new Date().toISOString()) } }}
+                        slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: toDateTimeInputValue(new Date(), timezone) } }}
                     />
                     <Box sx={{ mb: 1 }}>
                         <Typography variant="caption" color="text.secondary">{localeMessages['sendout_body']}</Typography>
@@ -303,7 +302,7 @@ function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organi
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={handleClose} variant="outlined">{localeMessages['cancel']}</Button>
-                    <Button onClick={handleSave} variant="contained" disabled={saving || loading}>{localeMessages['save']}</Button>
+                    <Button onClick={handleSave} variant="contained" disabled={saving || loading || readOnly}>{localeMessages['save']}</Button>
                 </DialogActions>
             </Dialog>
 
@@ -322,9 +321,10 @@ function SendoutDialog({ open, onClose, onSuccess, sendout, newsletterId, organi
 }
 
 function Newsletter() {
-    const { newsletterId, newsletterTitle, organizationId, localeMessages, direction, isOrganizationAdmin, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, embeddableEnrollmentEnabled, activeOrganizationBrandColor } = useAppContext();
+    const { newsletterId, newsletterTitle, organizationId, localeMessages, direction, isOrganizationAdmin, organizationLocked, organizationTimezone, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, embeddableEnrollmentEnabled, activeOrganizationBrandColor } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
+    const canEdit = isOrganizationAdmin && !organizationLocked;
     const defaultButtonBgColor = activeOrganizationBrandColor || '#4A5EC0';
     const [sendouts, setSendouts] = useState([]);
     const [activeTab, setActiveTab] = useState('scheduled');
@@ -471,11 +471,6 @@ function Newsletter() {
         }
     };
 
-    const formatDate = (isoString) => {
-        if (!isoString) return '—';
-        return new Date(isoString).toLocaleString();
-    };
-
     const statusLabel = (status) => localeMessages[status] || status;
 
     const subjectLinkSx = {
@@ -517,7 +512,7 @@ function Newsletter() {
                             <Button variant="outlined" href={`${platformBaseUrl}/organizations/${organizationId}/newsletters/${newsletterId}/subscribers/`}>
                                 {localeMessages['newsletter_subscribers']}
                             </Button>
-                            {isOrganizationAdmin && (
+                            {canEdit && (
                                 <Button variant="contained" color="secondary" onClick={openCreate}>
                                     {localeMessages['create_sendout']}
                                 </Button>
@@ -534,7 +529,7 @@ function Newsletter() {
                                             <TableCell>{localeMessages['subject']}</TableCell>
                                             <TableCell>{localeMessages['scheduled_at']}</TableCell>
                                             <TableCell>{localeMessages['status']}</TableCell>
-                                            {isOrganizationAdmin && <TableCell />}
+                                            {canEdit && <TableCell />}
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
@@ -545,7 +540,7 @@ function Newsletter() {
                                                         {s.subject}
                                                     </Box>
                                                 </TableCell>
-                                                <TableCell>{formatDate(s.scheduled_at)}</TableCell>
+                                                <TableCell>{formatDateTime(s.scheduled_at, organizationTimezone, '—')}</TableCell>
                                                 <TableCell>
                                                     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
                                                         {statusLabel(s.status)}
@@ -561,7 +556,7 @@ function Newsletter() {
                                                         )}
                                                     </Box>
                                                 </TableCell>
-                                                {isOrganizationAdmin && (
+                                                {canEdit && (
                                                     <TableCell align="right">
                                                         {s.status !== 'sent' && s.status !== 'skipped' && (
                                                             <IconButton
@@ -596,6 +591,8 @@ function Newsletter() {
                 localeMessages={localeMessages}
                 apiBaseUrl={apiBaseUrl}
                 direction={direction}
+                timezone={organizationTimezone}
+                readOnly={organizationLocked}
             />
 
             <Dialog open={deleteConfirmOpen} onClose={cancelDelete} maxWidth="xs" fullWidth>

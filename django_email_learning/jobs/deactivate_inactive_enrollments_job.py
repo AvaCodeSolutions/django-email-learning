@@ -1,6 +1,7 @@
 import logging
 
 from django.core.mail import EmailMultiAlternatives
+from django.db.models import Exists, OuterRef
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -8,7 +9,10 @@ from django.utils.translation import gettext as _
 from django_email_learning.jobs.job_metrics import track_job_execution
 from django_email_learning.models import (
     ContentDelivery,
+    CourseContentType,
     DeactivationReason,
+    DeliverySchedule,
+    DeliveryStatus,
     EnrollmentStatus,
     JobExecution,
     JobName,
@@ -16,6 +20,7 @@ from django_email_learning.models import (
 )
 from django_email_learning.services import gate_service
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.utils import mask_email
 
@@ -42,6 +47,14 @@ class DeactivateInactiveEnrollmentsJob:
         deliveries = ContentDelivery.objects.filter(
             valid_until__lt=timezone.now(),
             enrollment__status=EnrollmentStatus.ACTIVE,
+        ).exclude(
+            # Not sent yet, so its deadline has not started.
+            Exists(
+                DeliverySchedule.objects.filter(
+                    delivery=OuterRef("pk"),
+                    status__in=[DeliveryStatus.SCHEDULED, DeliveryStatus.PROCESSING],
+                )
+            )
         )
 
         for delivery in deliveries:
@@ -51,6 +64,12 @@ class DeactivateInactiveEnrollmentsJob:
             if delivery.course_content.gate:
                 # A gate's timeout has its own outcome and its own email.
                 gate_service.expire_gate(delivery)
+                continue
+
+            if delivery.has_moved_on():
+                # Nothing is waiting for this answer any more.
+                delivery.valid_until = None
+                delivery.save()
                 continue
 
             if not delivery.course_content.is_blocking:
@@ -99,26 +118,33 @@ class DeactivateInactiveEnrollmentsJob:
         course_title: str,
         organization_name: str,
     ) -> None:
-        subject = _("Your deadline has passed — enrollment deactivated")
-        context = {
-            "content_title": f"{delivery.course_content.type} {delivery.course_content.title}",
-            "course_title": course_title,
-            "organization_name": organization_name,
-            **email_sender_service.organization_footer_context(delivery.course_content.course),
-        }
-        body = render_to_string(
-            "emails/deactivation_deadline_passed.txt",
-            context,
-        )
-        email_message = EmailMultiAlternatives(
-            subject=subject,
-            body=body,
-            from_email=email_sender_service.from_email_for_course(delivery.course_content.course),
-            to=[email],
-        )
-        email_message.attach_alternative(
-            render_to_string("emails/deactivation_deadline_passed.html", context),
-            "text/html",
-        )
+        with language_of(delivery.course_content.course):
+            subject = _("Your deadline has passed — enrollment deactivated")
+            # Lessons and gates never end an enrollment this way.
+            content_type = {
+                CourseContentType.QUIZ: _("quiz"),
+                CourseContentType.ASSIGNMENT: _("assignment"),
+                CourseContentType.DECISION: _("decision"),
+            }.get(CourseContentType(delivery.course_content.type), delivery.course_content.type)
+            context = {
+                "content_title": f"{content_type} {delivery.course_content.title}",
+                "course_title": course_title,
+                "organization_name": organization_name,
+                **email_sender_service.organization_footer_context(delivery.course_content.course),
+            }
+            body = render_to_string(
+                "emails/deactivation_deadline_passed.txt",
+                context,
+            )
+            email_message = EmailMultiAlternatives(
+                subject=subject,
+                body=body,
+                from_email=email_sender_service.from_email_for_course(delivery.course_content.course),
+                to=[email],
+            )
+            email_message.attach_alternative(
+                render_to_string("emails/deactivation_deadline_passed.html", context),
+                "text/html",
+            )
 
         email_sender_service.send(email_message)

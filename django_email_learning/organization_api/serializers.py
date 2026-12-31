@@ -10,7 +10,11 @@ from django_email_learning.public.api.serializers import EmailValidatedRequest
 class EnrollmentCreateRequest(EmailValidatedRequest):
     course_slug: str = Field(min_length=1)
     subscribe_to_newsletter: bool = Field(
-        default=False, description="Whether the learner should be subscribed to the newsletter."
+        default=False,
+        description=(
+            "Whether the learner should be subscribed to the course's newsletter. Skipped if the "
+            "newsletter has reached its maximum number of subscribers; the learner is still enrolled."
+        ),
     )
     verified: bool = Field(
         default=True,

@@ -6,12 +6,13 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from django_email_learning.models import CourseContent
-from django_email_learning.services import jwt_service
+from django_email_learning.services import content_sequence_service, jwt_service
 from django_email_learning.services.command_models.abstract_command import (
     AbstractCommand,
 )
 from django_email_learning.services.email_buttons import button_context
 from django_email_learning.services.email_sender_service import email_sender_service
+from django_email_learning.services.learner_language import language_of
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.utils import mask_email
 
@@ -50,30 +51,33 @@ class SendQuizCommand(AbstractCommand):
             else None
         )
 
-        context = {
-            "quiz": quiz,
-            "link": self.link,
-            "amp_action_url": (
-                f"{conf['SITE_BASE_URL']}{reverse('django_email_learning:api_personalised:quiz_amp_submission')}"
-            ),
-            "question_ids": question_ids,
-            "token": token,
-            "unsubscribe_link": content.course.generate_unsubscribe_link(self.email),
-            "track_open_url": track_open_url,
-            **email_sender_service.organization_footer_context(content.course),
-            **button_context(content.course.organization.brand_color),
-        }
-        payload = render_to_string("emails/quiz.txt", context)
+        with language_of(content.course):
+            context = {
+                "quiz": quiz,
+                "is_optional": not quiz.is_blocking,
+                "course_continues": content_sequence_service.next_content(content) is not None,
+                "link": self.link,
+                "amp_action_url": (
+                    f"{conf['SITE_BASE_URL']}{reverse('django_email_learning:api_personalised:quiz_amp_submission')}"
+                ),
+                "question_ids": question_ids,
+                "token": token,
+                "unsubscribe_link": content.course.generate_unsubscribe_link(self.email),
+                "track_open_url": track_open_url,
+                **email_sender_service.organization_footer_context(content.course),
+                **button_context(content.course.organization.brand_color),
+            }
+            payload = render_to_string("emails/quiz.txt", context)
 
-        email_message = EmailMultiAlternatives(
-            subject=subject,
-            body=payload,
-            from_email=email_sender_service.from_email_for_course(content.course),
-            to=[self.email],
-        )
-        email_message.attach_alternative(render_to_string("emails/quiz.html", context), "text/html")
-        if conf.get("AMP_ENABLED"):
-            email_message.attach_alternative(render_to_string("emails/quiz_amp.html", context), "text/x-amp-html")
+            email_message = EmailMultiAlternatives(
+                subject=subject,
+                body=payload,
+                from_email=email_sender_service.from_email_for_course(content.course),
+                to=[self.email],
+            )
+            email_message.attach_alternative(render_to_string("emails/quiz.html", context), "text/html")
+            if conf.get("AMP_ENABLED"):
+                email_message.attach_alternative(render_to_string("emails/quiz_amp.html", context), "text/x-amp-html")
 
         email_sender_service.send(email_message)
         metric_service.quiz_sent(

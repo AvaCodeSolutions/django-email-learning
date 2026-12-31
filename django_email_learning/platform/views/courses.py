@@ -262,6 +262,10 @@ class CourseView(BasePlatformView):
             "course_disabled": _("Disabled"),
             "course_disabled_banner": _("This course is disabled. Learners cannot be enrolled until you ENABLE_LINK."),
             "course_disabled_banner_link": _("enable it"),
+            "course_disabled_banner_no_content": _(
+                "This course is disabled. Add a lesson and publish it, then you can enable the course for learners."
+            ),
+            "course_disabled_banner_read_only": _("This course is disabled. Learners cannot be enrolled."),
             "view_public_course_page": _("Public page"),
             "copy_public_course_link": _("Copy public course link"),
             "public_course_link_copied": _("Link copied!"),

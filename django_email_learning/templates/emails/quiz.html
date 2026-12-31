@@ -1,15 +1,25 @@
 {% extends "emails/base.html" %}
 {% load i18n %}
+{% load learner_emails %}
 
 {% block content %}
-    <h2 class="email-title">{{ quiz.title }}</h2>
+    <h2 class="email-title"{% if content_language %} lang="{{ content_language }}"{% endif %}>{{ quiz.title }}</h2>
 
     <p class="email-paragraph">{% translate "Hello there," %}</p>
 
     <div class="email-panel reminder-panel border-brand">
         <p class="email-paragraph" style="margin-bottom: 10px;">{% translate "Your quiz is now available for completion." %}</p>
 
-        {% if quiz.deadline_days > 0 %}
+        {% if is_optional %}
+            <p class="email-paragraph" style="margin-bottom: 0;">
+                {% translate "This quiz is optional, and you can take it at any time." %}
+                {% if course_continues and quiz.deadline_days > 0 %}
+                    {% blocktranslate count days=quiz.deadline_days %}Your course continues after you answer, or after {{ days }} day if you do not.{% plural %}Your course continues after you answer, or after {{ days }} days if you do not.{% endblocktranslate %}
+                {% elif course_continues %}
+                    {% translate "Your course continues after you answer." %}
+                {% endif %}
+            </p>
+        {% elif quiz.deadline_days > 0 %}
             <p class="email-paragraph" style="margin-bottom: 0;">
                 {% blocktranslate %}Please submit your responses within:{% endblocktranslate %}
                 <br>
@@ -35,7 +45,7 @@
 
     <p class="email-signoff centered">{% translate "Best of luck!" %}</p>
     <p class="email-muted-note">
-        {% blocktranslate %}If you wish to unsubscribe from this course, please <a href="{{ unsubscribe_link }}" class="color-brand" style="text-decoration: none;">click here</a>{% endblocktranslate %}.
+        {% unsubscribe_sentence unsubscribe_link %}
     </p>
     {% if track_open_url %}<img src="{{ track_open_url }}" width="1" height="1" alt="" style="display:none;" />{% endif %}
 {% endblock %}

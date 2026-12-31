@@ -80,7 +80,9 @@ Courses have two states that control their visibility and enrollment availabilit
   - Block new enrollments
   - Will continue serving existing enrollments
 
-Use the toggle switch in the courses table to quickly enable or disable courses as needed.
+New courses start disabled. A course can only be enabled once it has at least one published lesson or other published content outside its tracks.
+
+Use the toggle switch in the courses table to quickly enable or disable courses as needed. You can also enable a course from the banner at the top of its page.
 
 Managing Course Content
 -----------------------
@@ -209,11 +211,17 @@ Quiz Configuration
     - Provides variety in retake attempts
     - **Requirement**: Quiz must have at least 6 questions
 
-**Deadline** (Future Feature)
-  Time limit (in days) for quiz completion:
-  - Currently not enforced by the platform
-  - Reserved for future release functionality
-  - Plan your quiz timing accordingly
+**Deadline**
+  A number of days, counted from when the quiz is sent. What it does depends on whether the quiz
+  blocks progress:
+
+  - **Blocking quiz**: the learner must submit it in time. If they do not, their enrollment is
+    deactivated.
+  - **Non-blocking quiz**: the quiz is optional and never expires. The deadline only decides when the
+    course continues if the learner has not answered. They can still take the quiz later, also after
+    completing the course. A late answer does not send anything again.
+
+  Without a deadline, the course waits until the learner answers, also for a non-blocking quiz.
 
 .. note::
    **Quiz Attempts**: Learners have up to 2 attempts to pass each quiz. If they fail both attempts, their enrollment is automatically deactivated to maintain course quality standards.

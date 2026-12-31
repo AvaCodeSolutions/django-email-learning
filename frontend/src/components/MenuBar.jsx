@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { alpha } from '@mui/material/styles'
 import { AppBar, Divider, Drawer, Box, Typography, MenuList, MenuItem, ListItemIcon, ListItemText, Tooltip, Link, Select } from '@mui/material'
 import IconButton from '@mui/material/IconButton';
+import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined';
 import PeopleOutlinedIcon from '@mui/icons-material/PeopleOutlined';
@@ -25,9 +26,12 @@ import { getCookie } from '../utils.js';
 import { useTheme, useMediaQuery } from "@mui/material";
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 import { useAppContext } from '../render.jsx';
+import { formatDateTime } from '../dateTime.js';
 
 
 function OrganizationsSelect({organizations, activeOrganizationId, changeOrganizationCallback}) {
+    const isSelected = (org) => String(org.id) === String(activeOrganizationId);
+    const isInactive = (org) => org.status === 'inactive';
     return (
         <Box sx={{ px: 2, pb: 1 }}>
             <Typography variant="caption" sx={(theme) => ({ color: theme.palette.mode === 'dark' ? theme.palette.text.secondary : theme.palette.text.disabled, textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '0.65rem', display: 'block', mb: 0.75 })}>
@@ -45,8 +49,10 @@ function OrganizationsSelect({organizations, activeOrganizationId, changeOrganiz
                     '& .MuiSvgIcon-root': { top: 'calc(50% - 12px)' },
                 }}
             >
-                {organizations.map((org) => (
-                    <MenuItem key={org.id} value={String(org.id)}>
+                {/* Inactive organizations can't be picked. The selected one stays as a hidden
+                    option, so the closed dropdown still names the organization being shown. */}
+                {organizations.filter((org) => !isInactive(org) || isSelected(org)).map((org) => (
+                    <MenuItem key={org.id} value={String(org.id)} sx={isInactive(org) ? { display: 'none' } : undefined}>
                         {org.name}
                     </MenuItem>
                 ))}
@@ -119,6 +125,7 @@ function NavItem({ page, isActive, isExactMatch, mini, tooltipPlacement }) {
         })}>
             <Link
                 href={page.href}
+                {...(page.external && { target: '_blank', rel: 'noopener noreferrer' })}
                 underline="none"
                 color="inherit"
                 aria-label={mini ? page.name : undefined}
@@ -135,7 +142,8 @@ function MenuBar({activeOrganizationId, changeOrganizationCallback, showOrganiza
     const [menuOpen, setMenuOpen] = useState(false)
     const [organizations, setOrganizations] = useState([])
     const [deliverContentsJobStatus, setDeliverContentsJobStatus] = useState(null)
-    const { localeMessages, isPlatformAdmin, isOrganizationAdmin, isInstructor, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, sidebarCustomComponent, navbarCustomComponents, customLogo } = useAppContext();
+    const { localeMessages, isPlatformAdmin, isOrganizationAdmin, isInstructor, direction, apiBaseUrl: rawApiBaseUrl, platformBaseUrl: rawPlatformBaseUrl, sidebarCustomComponent, navbarCustomComponents, customLogo, organizationTimezone, helpUrl: rawHelpUrl } = useAppContext();
+    const helpUrl = rawHelpUrl ? sanitizeUrl(rawHelpUrl) : null;
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const platformBaseUrl = sanitizeUrl(rawPlatformBaseUrl);
 
@@ -289,7 +297,7 @@ function MenuBar({activeOrganizationId, changeOrganizationCallback, showOrganiza
         const healthStatus = deliverContentsJobStatus?.job_health_status || 'healthy';
         const statusConfig = jobsStatusMap[healthStatus] || jobsStatusMap.healthy;
         const executionTime = deliverContentsJobStatus?.last_execution_started_at
-            ? new Date(deliverContentsJobStatus.last_execution_started_at).toLocaleString()
+            ? formatDateTime(deliverContentsJobStatus.last_execution_started_at, organizationTimezone)
             : null;
 
 
@@ -354,6 +362,12 @@ function MenuBar({activeOrganizationId, changeOrganizationCallback, showOrganiza
                 {settingsPages.length > 0 && <>
                     {sectionDivider(localeMessages['settings'] || 'Settings', mini)}
                     {settingsPages.map((page) => <NavItem key={page.name} page={page} isActive={isActivePage(page.href)} isExactMatch={isCurrentPage(page.href)} mini={mini} tooltipPlacement={tooltipPlacement} />)}
+                </>}
+
+                {/* ── Help ── */}
+                {helpUrl && <>
+                    <Divider sx={{ my: 1 }} />
+                    <NavItem page={{ name: localeMessages['help_and_guides'] || 'Help and guides', icon: <HelpOutlineOutlinedIcon fontSize="small" />, href: helpUrl, external: true }} isActive={false} isExactMatch={false} mini={mini} tooltipPlacement={tooltipPlacement} />
                 </>}
 
                 {/* ── Appearance ── */}

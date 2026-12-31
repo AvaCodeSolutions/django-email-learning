@@ -62,6 +62,63 @@ Managing Organizations
    :alt: Organization Edit Interface
    :align: center
 
+Finding an Organization
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Type in the search box above the list to show only the organizations whose name contains
+the text, anywhere in the name and regardless of case. The list shows 20 organizations per
+page.
+
+Use the status filter next to it to show only active or only inactive organizations. Inactive
+ones are marked with an **Inactive** label in the list.
+
+Active and Inactive
+~~~~~~~~~~~~~~~~~~~
+
+An organization's **Status** says whether it may operate. Set it to *Inactive* to suspend an
+organization without deleting anything, for example when its subscription has ended. New
+organizations are active unless you choose otherwise.
+
+Only platform admins can change the status. The organization's own admins see it in the form but
+can't edit it, and the :doc:`organization API <../technical/organization-api>` neither shows nor
+changes it.
+
+While an organization is inactive:
+
+* Its members can view and export everything, but can't change anything: they can't edit courses,
+  enroll learners, review assignments, write newsletters, or manage members and API keys. The
+  platform refuses such requests with ``403``, and its pages show a notice.
+* Its public pages, including its course pages, return 404 even if the organization is set to
+  public. Its **Public Organization** setting is kept, and applies once it is active again.
+* It takes no new enrollments, whether through the public enrollment form, forms embedded on other
+  sites, email, or the organization API. An enrollment email is ignored without a reply.
+* Its newsletters take no new subscribers, and scheduled sendouts wait. Those that fell due in the
+  meantime are sent once the organization is active again.
+* It isn't offered in the organization dropdown of the platform menu. Open it from the
+  organizations list instead.
+
+Learners who are already enrolled aren't affected: they can still confirm their enrollment, receive
+their lessons and reminders, submit their work, and unsubscribe. The organization API can still
+unlock their gates.
+
+Submitted assignments aren't reviewed in the meantime, so a learner whose next lesson depends on a
+review waits until the organization is active again.
+
+Platform admins can still change everything in an inactive organization.
+
+To suspend and reactivate organizations from your own code, such as a subscription webhook, set the
+status on the model:
+
+.. code-block:: python
+
+    from django_email_learning.models import Organization
+
+    organization.status = Organization.Status.INACTIVE
+    organization.save(update_fields=["status"])
+
+Set ``INACTIVE_ORGANIZATION_URL`` in your :doc:`settings <../installation>` to add a link to the
+notice, for example to the page where a subscription can be renewed.
+
 Organization Details
 ~~~~~~~~~~~~~~~~~~~~
 
@@ -71,6 +128,21 @@ When editing an organization, you can modify:
   - Organization name and description
   - Logo image (supported formats: JPG, PNG, GIF)
 
+
+Timezone
+~~~~~~~~
+
+An organization's **Timezone** is the one the platform shows its dates and times in, whatever
+timezone the person looking is in. Each time names its timezone. It applies to learner history and
+upcoming deliveries, submitted assignments, newsletters and their subscribers, and API keys.
+
+Times you enter are read in it as well: a newsletter scheduled for 09:00 is sent at 09:00 in the
+organization's timezone, and an API key expires as the day you pick starts there.
+
+Leave it empty to use your project's ``TIME_ZONE`` setting. Changing the timezone changes only how
+times are shown. A newsletter that is already scheduled is still sent at the same moment.
+
+The analytics pages, CSV exports and the emails learners receive don't use this setting.
 
 Organization Tabs
 ~~~~~~~~~~~~~~~~~
@@ -156,7 +228,7 @@ To add a user to an organization:
 Public Organization Pages
 -------------------------
 
-Each public organization has a page at its slug, and each of its public courses a page below it:
+Each active, public organization has a page at its slug, and each of its public courses a page below it:
 
 - ``/email-learning/public/@<organization_slug>/``
 - ``/email-learning/public/@<organization_slug>/courses/<course_slug>/``
@@ -202,5 +274,5 @@ Before organizations had slugs, the public pages lived at
 ``/email-learning/public/organizations/<organization_id>/`` and
 ``/email-learning/public/organizations/<organization_id>/courses/<course_slug>/``. Those
 addresses still work: they answer with a permanent (301) redirect to the slug address, keeping
-any query string. They redirect only while the organization (and course) is public, and
-return 404 otherwise, so a private organization's slug is never revealed.
+any query string. They redirect only while the organization is active and public (and the course is
+public), and return 404 otherwise, so a private or inactive organization's slug is never revealed.

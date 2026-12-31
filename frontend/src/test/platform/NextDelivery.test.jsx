@@ -33,7 +33,7 @@ function renderComponent(props = {}) {
       onSent={vi.fn()}
       {...props}
     />,
-    { appContext: { localeMessages } }
+    { appContext: { localeMessages, organizationTimezone: 'Europe/Amsterdam' } }
   );
 }
 
@@ -45,7 +45,7 @@ describe('NextDelivery', () => {
 
   it('shows the scheduled time and the content title', () => {
     renderComponent();
-    expect(screen.getByText(/Next delivery: 2026-08-20 09:00:00 — Lesson Two/)).toBeInTheDocument();
+    expect(screen.getByText(/Next delivery: 8\/20\/2026, 11:00:00 AM GMT\+2 — Lesson Two/)).toBeInTheDocument();
   });
 
   it('shows the send now link when the user may send', () => {
@@ -56,7 +56,7 @@ describe('NextDelivery', () => {
   it('hides the send now link when the user may not send', () => {
     renderComponent({ canSend: false });
     expect(screen.queryByRole('button', { name: /send now/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/Next delivery: 2026-08-20 09:00:00 — Lesson Two/)).toBeInTheDocument();
+    expect(screen.getByText(/Next delivery: 8\/20\/2026, 11:00:00 AM GMT\+2 — Lesson Two/)).toBeInTheDocument();
   });
 
   it('posts to the send endpoint and notifies the caller', async () => {

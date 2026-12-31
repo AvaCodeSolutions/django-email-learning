@@ -20,13 +20,12 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
-from django.views.generic import TemplateView
 
 from django_email_learning.public.views import CourseView, OrganizationView
-from django_service.views import CustomComponentCourseView, EmailTemplatePreview
+from django_service.views import CustomComponentCourseView, EmailTemplatePreview, HomeView
 
 urlpatterns = [
-    path("", TemplateView.as_view(template_name="django_service/home.html"), name="home"),
+    path("", HomeView.as_view(), name="home"),
     path("admin/", admin.site.urls),
     path(
         "accounts/login/",

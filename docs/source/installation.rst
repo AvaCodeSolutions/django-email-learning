@@ -336,7 +336,7 @@ All values are boolean.
 
 Optional configuration for reordering, dropping, or extending the sections shown on the platform Dashboard.
 
-- ``SECTIONS``: Ordered list of section keys rendered below the always-first Welcome greeting. Built-in keys are ``setup_progress``, ``overview``, ``quick_actions``, and ``sponsor`` (a small card asking users to sponsor the project or star it on GitHub; remove it from this list if you'd rather not show it). A named custom slot is written as ``custom_component:<name>``, resolved against ``CUSTOM_COMPONENTS`` below. Defaults to ``['setup_progress', 'overview', 'quick_actions', 'sponsor']``.
+- ``SECTIONS``: Ordered list of section keys rendered below the always-first Welcome greeting. Built-in keys are ``needs_attention``, ``setup_progress``, ``overview``, ``courses``, ``quick_actions``, and ``sponsor`` (a small card asking users to sponsor the project or star it on GitHub; remove it from this list if you'd rather not show it). A named custom slot is written as ``custom_component:<name>``, resolved against ``CUSTOM_COMPONENTS`` below. Defaults to ``['needs_attention', 'setup_progress', 'overview', 'courses', 'quick_actions', 'sponsor']``. ``setup_progress`` shows the steps to a first learner (create a course, publish a lesson, enable the course, enroll someone) to everyone who can edit courses, and the organization setup checklist to organization admins. Each list disappears once it is complete. While the organization has no course, ``setup_progress`` shows a welcome screen instead and ``quick_actions`` is hidden. ``needs_attention`` lists what is waiting for the user: assignments to review, learners who haven't confirmed their enrollment, and courses that are ready to enable. ``courses`` shows the progress of the five newest courses.
 - ``CUSTOM_COMPONENTS``: Name -> ``{SCRIPT_URL, STYLE_URL, COMPONENT_TAG}`` for every custom dashboard component available to reference from ``SECTIONS``, using the same shape as ``SIDEBAR.CUSTOM_COMPONENT`` below.
 
 .. code-block:: python
@@ -346,7 +346,7 @@ Optional configuration for reordering, dropping, or extending the sections shown
         'ENCRYPTION_SECRET_KEY': 'your-very-long-random-string',
         'JWT_SECRET_KEY': 'another-very-long-random-string',
         'DASHBOARD': {
-            'SECTIONS': ['setup_progress', 'overview', 'quick_actions', 'custom_component:promo'],
+            'SECTIONS': ['needs_attention', 'setup_progress', 'overview', 'courses', 'quick_actions', 'custom_component:promo'],
             'CUSTOM_COMPONENTS': {
                 'promo': {
                     'SCRIPT_URL': 'url/path-to-your-component.js',
@@ -444,6 +444,32 @@ Optional configuration for injecting a custom component in the platform sidebar.
                 'COMPONENT_TAG': '<your-component />',
             }
         },
+    }
+
+**HELP_URL**
+
+Where the **Help and guides** link in the platform sidebar leads. Defaults to this documentation. Set it to your own help page, or to ``None`` to remove the link.
+
+.. code-block:: python
+
+    DJANGO_EMAIL_LEARNING = {
+        'SITE_BASE_URL': 'https://yourdomain.com',
+        'ENCRYPTION_SECRET_KEY': 'your-very-long-random-string',
+        'JWT_SECRET_KEY': 'another-very-long-random-string',
+        'HELP_URL': 'https://yourdomain.com/help/',
+    }
+
+**INACTIVE_ORGANIZATION_URL**
+
+Where the notice shown to members of an :doc:`inactive organization <platform/organizations>` links to, such as the page where they can renew their subscription. Without it, the notice has no link.
+
+.. code-block:: python
+
+    DJANGO_EMAIL_LEARNING = {
+        'SITE_BASE_URL': 'https://yourdomain.com',
+        'ENCRYPTION_SECRET_KEY': 'your-very-long-random-string',
+        'JWT_SECRET_KEY': 'another-very-long-random-string',
+        'INACTIVE_ORGANIZATION_URL': 'https://yourdomain.com/subscription/',
     }
 
 **LOGO**
@@ -811,7 +837,7 @@ Controls how the HTTP job-trigger endpoints (see :doc:`technical/jobs-api`) run 
 Optional configuration for the newsletter feature.
 
 - ``FROM_EMAIL``: The sender address used for newsletter sendouts. Overrides the top-level ``FROM_EMAIL`` and Django's ``DEFAULT_FROM_EMAIL`` for newsletter emails specifically. Useful when newsletters are sent from a different address than course emails.
-- ``MAX_SUBSCRIBER_PER_NEWSLETTER``: The maximum number of subscribers allowed per newsletter. Defaults to ``500``. Once a newsletter reaches this limit it is hidden from the public subscription form and new subscriptions via the API are rejected with a ``400`` error. Existing subscribers are never affected.
+- ``MAX_SUBSCRIBER_PER_NEWSLETTER``: The maximum number of subscribers allowed per newsletter. Defaults to ``500``. Once a newsletter reaches this limit it is hidden from the public subscription form and new subscriptions via the API are rejected with a ``400`` error. A learner who opts in while enrolling in a course is still enrolled, but not subscribed. Existing subscribers are never affected.
 
 .. note::
    To send newsletters from a per-organization address, enable the top-level
@@ -833,7 +859,7 @@ Optional configuration for the newsletter feature.
     }
 
 .. note::
-   ``MAX_SUBSCRIBER_PER_NEWSLETTER`` is enforced at the view level on both ``OrganizationView`` and ``NewsletterSubscribeView``. You can override ``get_max_subscribers()`` on either view class to apply custom limits (e.g. per-organisation quotas).
+   ``MAX_SUBSCRIBER_PER_NEWSLETTER`` is enforced at the view level on ``OrganizationView`` and on the views that subscribe or enroll learners: ``NewsletterSubscribeView``, ``EmbeddableNewsletterSubscribeView``, ``EnrollView``, ``EmbeddableEnrollView`` and the organization API's ``EnrollmentsView``. You can override ``get_max_subscribers()`` on any of these view classes to apply custom limits (e.g. per-organisation quotas).
 
 
 Email Backend Configuration

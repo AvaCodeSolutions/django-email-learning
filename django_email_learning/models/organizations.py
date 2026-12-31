@@ -22,7 +22,7 @@ from django_email_learning.services.favicon_service import is_raster_logo, make_
 from django_email_learning.services.public_urls import public_url_name
 
 from .enums.enrollment_status import EnrollmentStatus
-from .validators import MAX_ORGANIZATION_NAME_LENGTH, validate_organization_name
+from .validators import MAX_ORGANIZATION_NAME_LENGTH, validate_organization_name, validate_timezone
 
 User = get_user_model()
 
@@ -95,6 +95,10 @@ def domain_wide_email_enabled() -> bool:
 
 
 class Organization(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        INACTIVE = "inactive", "Inactive"
+
     name = models.CharField(max_length=MAX_ORGANIZATION_NAME_LENGTH, validators=[validate_organization_name])
     logo = models.ImageField(upload_to="organization_logos/", null=True, blank=True)
     # A small square PNG rendered from the logo for the public pages' browser tab,
@@ -103,7 +107,20 @@ class Organization(models.Model):
     favicon = models.ImageField(upload_to="organization_logos/", null=True, blank=True, editable=False)
     description = models.TextField(null=True, blank=True, validators=[MaxLengthValidator(1000)])
     is_public = models.BooleanField(default=True)
+    # Whether the organization may operate. An inactive one is read-only for its
+    # members and has no public pages, whatever is_public says. Only platform admins
+    # and the host project may change it; an organization's own admins must not.
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     brand_color = models.CharField(max_length=7, default="#4A5EC0", validators=[hex_color_validator])
+    # The timezone the platform shows and reads dates in, whoever is looking.
+    # Datetimes are stored in UTC either way, so changing it moves nothing.
+    timezone = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        validators=[validate_timezone],
+        help_text="IANA name, e.g. Europe/Amsterdam. Leave blank to use the project's TIME_ZONE setting.",
+    )
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
     embed_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
@@ -253,8 +270,21 @@ class Organization(models.Model):
         return reverse(public_url_name("organization"), kwargs={"organization_slug": self.slug})
 
     @property
+    def is_active(self) -> bool:
+        return self.status == self.Status.ACTIVE
+
+    @property
+    def effective_timezone(self) -> str:
+        """The organization's timezone, or the project's when it has not chosen one."""
+        return self.timezone or settings.TIME_ZONE
+
+    @property
+    def has_public_page(self) -> bool:
+        return self.is_public and self.is_active
+
+    @property
     def public_url(self) -> str | None:
-        if not self.is_public:
+        if not self.has_public_page:
             return None
         return f"{settings.DJANGO_EMAIL_LEARNING['SITE_BASE_URL']}{self.get_public_path()}"
 

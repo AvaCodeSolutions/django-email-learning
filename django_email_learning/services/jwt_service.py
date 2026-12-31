@@ -32,9 +32,14 @@ def generate_jwt(
     return token
 
 
-def decode_jwt(token: str) -> dict:
+def decode_jwt(token: str, verify_expiration: bool = True) -> dict:
     try:
-        decoded = jwt.decode(token, _secret(), algorithms=[ALGORITHM])  # type: ignore[arg-type]
+        decoded = jwt.decode(
+            token,
+            _secret(),  # type: ignore[arg-type]
+            algorithms=[ALGORITHM],
+            options={"verify_exp": verify_expiration},
+        )
         return decoded
     except (jwt.InvalidSignatureError, jwt.DecodeError, jwt.InvalidAlgorithmError):
         raise InvalidTokenException("The signature is invalid")

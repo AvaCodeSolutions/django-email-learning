@@ -11,7 +11,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from pydantic import ValidationError
 
@@ -23,6 +22,7 @@ from django_email_learning.models import (
     DecisionResponse,
     Enrollment,
     EnrollmentStatus,
+    InvalidSubmissionFileError,
     Quiz,
     QuizOutcome,
     QuizSubmission,
@@ -32,7 +32,8 @@ from django_email_learning.personalised.api.serializers import (
     QuestionResponse,
     QuizSubmissionRequest,
 )
-from django_email_learning.services import jwt_service, quiz_analytics_service
+from django_email_learning.personalised.language import LearnerLanguageMixin
+from django_email_learning.services import jwt_service, quiz_analytics_service, quiz_link_service
 from django_email_learning.services.email_sender_service import email_sender_service
 from django_email_learning.services.metrics_service import metric_service
 from django_email_learning.services.sanitize import strip_html
@@ -57,7 +58,7 @@ def _is_trusted_amp_sender(source_origin: str) -> bool:
     return False
 
 
-class FileUploadView(View):
+class FileUploadView(LearnerLanguageMixin):
     def post(self, request, *args, **kwargs):  # type: ignore[no-untyped-def]
         token = request.POST.get("token")
         uploaded_file = request.FILES.get("file")
@@ -73,11 +74,11 @@ class FileUploadView(View):
         except jwt_service.InvalidTokenException as jde:
             error_reference = uuid.uuid4()
             logger.warning(f"Invalid token error: {str(jde)} (error_id: {error_reference})")
-            return JsonResponse({"error": "Invalid token", "error_id": str(error_reference)}, status=400)
+            return JsonResponse({"error": _("Invalid token"), "error_id": str(error_reference)}, status=400)
         except jwt_service.ExpiredTokenException as ete:
             error_reference = uuid.uuid4()
             logger.warning(f"Expired token error: {str(ete)} (error_id: {error_reference})")
-            return JsonResponse({"error": "Token is expired", "error_id": str(error_reference)}, status=410)
+            return JsonResponse({"error": _("Token is expired"), "error_id": str(error_reference)}, status=410)
 
         try:
             delivery = ContentDelivery.objects.get(
@@ -89,7 +90,7 @@ class FileUploadView(View):
                 f"File upload failed: No content delivery found for ID {decoded['delivery_id']} with provided hash."
             )
             return JsonResponse(
-                {"error": "The content delivery associated with this token does not exist."},
+                {"error": _("The content delivery associated with this token does not exist.")},
                 status=422,
             )
 
@@ -111,7 +112,7 @@ class FileUploadView(View):
         )
 
 
-class AssignmentSubmissionView(View):
+class AssignmentSubmissionView(LearnerLanguageMixin):
     def post(self, request, *args, **kwargs):  # type: ignore[no-untyped-def]
         payload = json.loads(request.body)
         token = payload.get("token")
@@ -129,11 +130,11 @@ class AssignmentSubmissionView(View):
         except jwt_service.InvalidTokenException as jde:
             error_reference = uuid.uuid4()
             logger.warning(f"Invalid token error: {str(jde)} (error_id: {error_reference})")
-            return JsonResponse({"error": "Invalid token", "error_id": str(error_reference)}, status=400)
+            return JsonResponse({"error": _("Invalid token"), "error_id": str(error_reference)}, status=400)
         except jwt_service.ExpiredTokenException as ete:
             error_reference = uuid.uuid4()
             logger.warning(f"Expired token error: {str(ete)} (error_id: {error_reference})")
-            return JsonResponse({"error": "Token is expired", "error_id": str(error_reference)}, status=410)
+            return JsonResponse({"error": _("Token is expired"), "error_id": str(error_reference)}, status=410)
 
         delivery_id = decoded["delivery_id"]
         try:
@@ -143,7 +144,7 @@ class AssignmentSubmissionView(View):
                 f"Assignment submission failed: No content delivery found for ID {delivery_id} with provided hash."
             )
             return JsonResponse(
-                {"error": "The content delivery associated with this token does not exist."},
+                {"error": _("The content delivery associated with this token does not exist.")},
                 status=422,
             )
 
@@ -164,12 +165,12 @@ class AssignmentSubmissionView(View):
 
         enrollment = delivery.enrollment
         if enrollment.status != EnrollmentStatus.ACTIVE:
-            return JsonResponse({"error": "Assignment submission is not valid anymore"}, status=400)
+            return JsonResponse({"error": _("Assignment submission is not valid anymore")}, status=400)
 
         assignment = delivery.course_content.assignment
         if not assignment:
             logger.error(f"Assignment submission failed: No assignment found for content delivery ID {delivery_id}.")
-            return JsonResponse({"error": "No assignment associated with this link"}, status=422)
+            return JsonResponse({"error": _("No assignment associated with this link")}, status=422)
 
         if assignment.requires_text_submission and not text_submission:
             return JsonResponse(
@@ -185,10 +186,14 @@ class AssignmentSubmissionView(View):
 
         file_path = None
         if file_submission:
-            file_path = AssignmentSubmission.save_file(
-                file_path=file_submission,
-                delivery=delivery,
-            )
+            try:
+                file_path = AssignmentSubmission.save_file(
+                    file_path=file_submission,
+                    delivery=delivery,
+                )
+            except InvalidSubmissionFileError as e:
+                logger.warning(f"Assignment submission rejected for content delivery ID {delivery_id}: {e}")
+                return JsonResponse({"error": str(e)}, status=400)
 
         submission, created = AssignmentSubmission.objects.update_or_create(
             delivery=delivery,
@@ -220,7 +225,7 @@ class AssignmentSubmissionView(View):
         )
 
 
-class QuizSubmissionView(View):
+class QuizSubmissionView(LearnerLanguageMixin):
     def post(self, request, *args, **kwargs):  # type: ignore[no-untyped-def]
         payload = json.loads(request.body)
         try:
@@ -248,15 +253,15 @@ class QuizSubmissionView(View):
         response_map = {response.id: response.answers for response in answers}
 
         try:
-            decoded = jwt_service.decode_jwt(token=token)
+            decoded = quiz_link_service.decode_quiz_token(token)
         except jwt_service.InvalidTokenException as jde:
             error_reference = uuid.uuid4()
             logger.warning(f"Invalid token error: {str(jde)} (error_id: {error_reference})")
-            return None, JsonResponse({"error": "Invalid token", "error_id": str(error_reference)}, status=400)
+            return None, JsonResponse({"error": _("Invalid token"), "error_id": str(error_reference)}, status=400)
         except jwt_service.ExpiredTokenException as ete:
             error_reference = uuid.uuid4()
             logger.warning(f"Expired token error: {str(ete)} (error_id: {error_reference})")
-            return None, JsonResponse({"error": "Token is expired", "error_id": str(error_reference)}, status=410)
+            return None, JsonResponse({"error": _("Token is expired"), "error_id": str(error_reference)}, status=410)
 
         delivery_id = decoded["delivery_id"]
 
@@ -265,18 +270,18 @@ class QuizSubmissionView(View):
         except ContentDelivery.DoesNotExist:
             logger.error(f"Quiz submission failed: No content delivery found for ID {delivery_id} with provided hash.")
             return None, JsonResponse(
-                {"error": "The content delivery associated with this token does not exist."},
+                {"error": _("The content delivery associated with this token does not exist.")},
                 status=422,
             )
 
         enrollment = delivery.enrollment
-        if enrollment.status != EnrollmentStatus.ACTIVE:
-            return None, JsonResponse({"error": "Quiz is not valid anymore"}, status=400)
+        if not quiz_link_service.is_open(delivery):
+            return None, JsonResponse({"error": _("Quiz is not valid anymore")}, status=400)
 
         quiz = delivery.course_content.quiz
         if not quiz:
             logger.error(f"Quiz submission failed: No quiz found for content delivery ID {delivery_id}.")
-            return None, JsonResponse({"error": "No quiz associated with this link"}, status=422)
+            return None, JsonResponse({"error": _("No quiz associated with this link")}, status=422)
 
         asked_question_ids = quiz_analytics_service.resolve_asked_question_ids(quiz, decoded.get("question_ids"))
 
@@ -322,7 +327,9 @@ class QuizSubmissionView(View):
                 if QuizSubmission.objects.filter(delivery=delivery).count() >= 10:
                     delivery.update_hash()  # Invalidate the quiz link after 10 attempts to prevent abuse
 
-            if (quiz.is_blocking and passed) or QuizSubmission.objects.filter(delivery=delivery).count() == 1:
+            if cls._may_continue(delivery) and (
+                quiz.is_blocking or QuizSubmission.objects.filter(delivery=delivery).count() == 1
+            ):
                 new_delivery = delivery.schedule_next_delivery()
 
                 if not new_delivery:
@@ -371,7 +378,9 @@ class QuizSubmissionView(View):
                 delivery.valid_until = None
                 delivery.remind_at = None
                 delivery.save()
-                message = _(f"You have failed the quiz with score {score}. Please review the material and try again.")
+                message = _(
+                    "You have failed the quiz with score {score}. Please review the material and try again."
+                ).format(score=score)
                 illustration = "quiz-try-again.png"
 
         metric_service.quiz_submitted(
@@ -414,6 +423,11 @@ class QuizSubmissionView(View):
             None,
         )
 
+    @staticmethod
+    def _may_continue(delivery: ContentDelivery) -> bool:
+        """False for a late answer: the course has already continued, or is completed."""
+        return delivery.enrollment.status == EnrollmentStatus.ACTIVE and not delivery.has_moved_on()
+
     @classmethod
     def _route_after_quiz(cls, delivery, enrollment, score: int, passed: bool) -> str:  # type: ignore[no-untyped-def]
         """Send the learner wherever this quiz's routing rules point, and report it.
@@ -428,7 +442,7 @@ class QuizSubmissionView(View):
         delivery.save()
         delivery.update_hash()
 
-        if QuizSubmission.objects.filter(delivery=delivery).count() == 1:
+        if cls._may_continue(delivery) and QuizSubmission.objects.filter(delivery=delivery).count() == 1:
             new_delivery = delivery.schedule_next_delivery(outcome=QuizOutcome(score=score, passed=passed))
             if not new_delivery:
                 enrollment.graduate()
@@ -487,7 +501,7 @@ class QuizSubmissionView(View):
         return score, passed
 
 
-class AmpSubmissionView(View):
+class AmpSubmissionView(LearnerLanguageMixin):
     """An endpoint an AMP email form posts to.
 
     A submission is accepted only from a trusted sender and origin, and a response reaches the
@@ -616,7 +630,7 @@ class AmpQuizSubmissionView(AmpSubmissionView):
         )
 
 
-class SubmitCertificateFormView(View):
+class SubmitCertificateFormView(LearnerLanguageMixin):
     def post(self, request, *args, **kwargs):  # type: ignore[no-untyped-def]
         payload = json.loads(request.body)
         token = payload.get("token")
@@ -633,11 +647,11 @@ class SubmitCertificateFormView(View):
         except jwt_service.InvalidTokenException as jde:
             error_reference = uuid.uuid4()
             logger.warning(f"Invalid token error: {str(jde)} (error_id: {error_reference})")
-            return JsonResponse({"error": "Invalid token", "error_id": str(error_reference)}, status=400)
+            return JsonResponse({"error": _("Invalid token"), "error_id": str(error_reference)}, status=400)
         except jwt_service.ExpiredTokenException as ete:
             error_reference = uuid.uuid4()
             logger.warning(f"Expired token error: {str(ete)} (error_id: {error_reference})")
-            return JsonResponse({"error": "Token is expired", "error_id": str(error_reference)}, status=410)
+            return JsonResponse({"error": _("Token is expired"), "error_id": str(error_reference)}, status=410)
 
         enrollment_id = decoded["enrollment_id"]
 
@@ -646,14 +660,14 @@ class SubmitCertificateFormView(View):
         except Enrollment.DoesNotExist:
             logger.error(f"Certificate generation failed: No enrollment found for ID {enrollment_id}.")
             return JsonResponse(
-                {"error": "The enrollment associated with this token does not exist."},
+                {"error": _("The enrollment associated with this token does not exist.")},
                 status=422,
             )
 
         if enrollment.status != EnrollmentStatus.COMPLETED:
             logger.error(f"Certificate generation failed: Enrollment ID {enrollment_id} is not completed.")
             return JsonResponse(
-                {"error": "The enrollment is not completed. Certificate cannot be issued."},
+                {"error": _("The enrollment is not completed. Certificate cannot be issued.")},
                 status=422,
             )
         certificate, created = Certificate.objects.get_or_create(
@@ -676,7 +690,7 @@ class SubmitCertificateFormView(View):
         return JsonResponse({"certificate_url": absolute_certificate_url}, status=200)
 
 
-class DecisionSubmissionView(View):
+class DecisionSubmissionView(LearnerLanguageMixin):
     """Record a learner's answer to a decision point and send them where it points.
 
     The first answer is the only one: the link is retired as it is recorded, and the answer

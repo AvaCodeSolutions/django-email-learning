@@ -38,10 +38,11 @@ import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
 import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
 import { useAppContext } from '../../../src/render.jsx';
 import apiClient from '../../../src/apiClient.js';
+import { formatDateTime as formatInTimeZone } from '../../../src/dateTime.js';
 import { sanitizeEndpointUrl, sanitizeImageUrl, sanitizeUrl } from '../../../src/sanitizeUrl.js';
 
 function SubmittedAssignmentsSection({ onPendingCountChange }) {
-    const { apiBaseUrl: rawApiBaseUrl, courseId, localeMessages } = useAppContext();
+    const { apiBaseUrl: rawApiBaseUrl, courseId, localeMessages, organizationLocked, organizationTimezone } = useAppContext();
     const apiBaseUrl = sanitizeEndpointUrl(rawApiBaseUrl);
     const organizationId = localStorage.getItem('activeOrganizationId');
 
@@ -198,16 +199,7 @@ function SubmittedAssignmentsSection({ onPendingCountChange }) {
         );
     };
 
-    const formatDateTime = (value) => {
-        if (!value) {
-            return '-';
-        }
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) {
-            return value;
-        }
-        return date.toLocaleString();
-    };
+    const formatDateTime = (value) => formatInTimeZone(value, organizationTimezone);
 
     const getFileNameFromUrl = (url) => {
         if (!url) {
@@ -647,7 +639,7 @@ function SubmittedAssignmentsSection({ onPendingCountChange }) {
                             )}
                             </Paper>
 
-                            <Paper variant="outlined" sx={{ p: 2 }}>
+                            {!organizationLocked && <Paper variant="outlined" sx={{ p: 2 }}>
                                 <Stack direction="row" spacing={1} sx={{ mb: 1.5, alignItems: 'center' }}>
                                     <RateReviewOutlinedIcon fontSize="small" color="action" />
                                     <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
@@ -715,7 +707,7 @@ function SubmittedAssignmentsSection({ onPendingCountChange }) {
                                         : localeMessages['submit_review'] || 'Submit Review'}
                                 </Button>
                             </Box>
-                            </Paper>
+                            </Paper>}
                         </Stack>
                     ) : (
                         <Typography variant="body2" sx={{ color: 'text.secondary' }}>

@@ -5,83 +5,357 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Django Email Learning Sample Service</title>
+    <link rel="icon" type="image/png" href="{% static 'src/assets/logo.png' %}" />
     <style>
+      /* Colours follow the light and dark palettes in frontend/src/theme/themes.js. */
+      :root {
+        color-scheme: light dark;
+        --page: #fbfcfc;
+        --band: #eef0fa;
+        --code: #f2f4f5;
+        --text: #232936;
+        --muted: #555c6b;
+        --line: #d9dce3;
+        --link: #4a5ec0;
+        --button: #4a5ec0;
+        --button-hover: #3b4da6;
+        --button-text: #ffffff;
+        --main-path: #4a5ec0;
+        --advanced: #0aa596;
+        --remedial: #7c4fd0;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #18181b;
+          --band: #20212c;
+          --code: #27272a;
+          --text: #ececef;
+          --muted: #b0b0b8;
+          --line: #3f3f46;
+          --link: #b8beff;
+          --button: #a3b1e4;
+          --button-hover: #b8beff;
+          --button-text: #18181b;
+          --main-path: #a3b1e4;
+          --advanced: #2fe0cc;
+          --remedial: #b79af0;
+        }
+      }
+      * { box-sizing: border-box; }
       body {
-        font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-        line-height: 1.6;
-        font-weight: 400;
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font: 1rem/1.6 system-ui, Avenir, Helvetica, Arial, sans-serif;
       }
-      a {
-        color: #02b8a5;
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+      h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
+      h1 { font-size: clamp(1.9rem, 5vw, 2.75rem); letter-spacing: -0.02em; }
+      h2 { font-size: 1.5rem; letter-spacing: -0.01em; }
+      h3 { font-size: 1.0625rem; }
+      p { margin: 0.5rem 0 0; max-width: 65ch; }
+      a { color: var(--link); text-underline-offset: 0.2em; }
+      a:hover { text-decoration-thickness: 2px; }
+      :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 4px; }
+      code { font: 0.875em/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      p code, li code { background: var(--code); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+      pre {
+        margin: 0.75rem 0 0;
+        padding: 0.75rem 1rem;
+        background: var(--code);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+      pre code { padding: 0; background: none; overflow-wrap: normal; }
+      .muted { color: var(--muted); }
+
+      header { background: var(--band); }
+      header .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 1.5rem 3rem;
+        align-items: center;
+        padding-block: 3.5rem 2rem;
+      }
+      header img { width: 100%; height: auto; }
+      header p { font-size: 1.125rem; margin-top: 1rem; }
+      /* A branching course. One light at a time travels from the first lesson to the end, by a different track each time. */
+      .course { grid-column: 1 / -1; width: 100%; height: auto; }
+      .course path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+      .course .line { opacity: 0.35; }
+      .course circle { r: 7px; fill: var(--band); stroke: currentColor; stroke-width: 2; }
+      .course .branch { fill: currentColor; }
+      .course text { fill: var(--muted); font-size: 14px; text-anchor: middle; }
+      .course .main-path { color: var(--main-path); }
+      .course .advanced { color: var(--advanced); }
+      .course .remedial { color: var(--remedial); }
+      /* Each path is 100 units long, so the light is a 5-unit dash that starts and ends just outside it. */
+      .course .light { stroke-dasharray: 5 200; stroke-dashoffset: 6; stroke-width: 2; animation: travel 18s linear infinite; }
+      .course .glow { stroke-width: 5; opacity: 0.7; filter: blur(2.5px); }
+      .course .light.main-path { animation-delay: 6s; }
+      .course .light.remedial { animation-delay: 12s; }
+      @keyframes travel {
+        from { stroke-dashoffset: 6; }
+        33%, to { stroke-dashoffset: -101; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .course .light { animation: none; }
+      }
+
+      .actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin-top: 1.75rem; }
+      .button {
+        background: var(--button);
+        color: var(--button-text);
+        font-weight: 600;
         text-decoration: none;
+        padding: 0.7rem 1.25rem;
+        border-radius: 8px;
       }
-      .container {
-        max-width: 800px;
-        margin: 0 auto;
-        padding: 2rem;
+      .button:hover { background: var(--button-hover); }
+
+      main section { padding-block: 3rem; }
+      main section + section { border-top: 1px solid var(--line); }
+      ol { list-style-position: outside; margin: 1.5rem 0 0; padding: 0; }
+      .steps { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4.2fr) minmax(0, 2.8fr); gap: 2rem; list-style: none; }
+      .links { margin: 1.25rem 0 0; }
+      .links > div {
+        display: grid;
+        grid-template-columns: 15rem minmax(0, 1fr);
+        gap: 0.25rem 2rem;
+        padding: 0.8rem 0;
+        border-top: 1px solid var(--line);
       }
-      h1 {
-        color: #2c3e50;
-        font-size: 1.5rem;
+      .links dt { font-weight: 600; }
+      .links dd { margin: 0; }
+      .links code { overflow-wrap: anywhere; }
+      .contribute, .contribute-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 3.5rem; }
+      .contribute { margin-top: 2.25rem; }
+      .contribute-intro { align-items: center; }
+      .contribute ol { margin-top: 0.5rem; padding-left: 1.4rem; }
+      .contribute li { padding-left: 0.25rem; margin-top: 0.5rem; }
+
+      footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; }
+      footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+
+      .with-icon { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; }
+      .with-icon span { text-decoration: underline; }
+      .with-icon:hover span { text-decoration-thickness: 2px; }
+      .with-icon svg { width: 1.25rem; height: 1.25rem; }
+      .sponsor svg { fill: #ea4aaa; }
+      .star svg { fill: #f5b301; }
+      .star-note { padding: 1.25rem 1.5rem; background: var(--band); border-radius: 8px; }
+      .star-note a { margin-top: 0.75rem; font-weight: 600; }
+
+      @media (max-width: 1080px) {
+        .steps { grid-template-columns: minmax(0, 1fr); }
+        .course text { font-size: 17px; }
       }
-      h2 {
-        color: #2c3e50;
-        font-size: 1.3rem;
-        margin-top: 1.5rem;
-      }
-      p {
-        font-size: 1.1em;
-        line-height: 1.6;
-      }
-      code {
-        background-color: #efefef;
-        display: inline-block;
-        padding: 1px 6px;
-        border-radius: 6px;
-        color: rgb(52, 51, 51);
+      @media (max-width: 760px) {
+        header .wrap { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-block: 2rem 2.5rem; }
+        /* The chart shrinks to about a third here, so its strokes grow and its labels go. */
+        .course path { stroke-width: 5; }
+        .course .light { stroke-width: 6; }
+        .course .glow { stroke-width: 14; }
+        .course circle { r: 15px; stroke-width: 5; }
+        .course text { display: none; }
+        header img { width: 130px; grid-row: 1; margin-left: -10px; }
+        main section { padding-block: 2.25rem; }
+        .contribute, .contribute-intro, .links > div { grid-template-columns: minmax(0, 1fr); }
       }
     </style>
   </head>
   <body>
-    <div class="container">
-      <p style="text-align: center;">
-        <img
-          src="{% static 'src/assets/logo-v-light.png' %}" alt="Django Email Learning Logo"
-          width="200"
-        />
-      <h1>Welcome to Django Email Learning Development Sample Service</h1>
-      <p>
-        This is a sample Django service demonstrating the Django Email Learning package,
-        intended for development and testing only.<br />
-        We use <a href="https://vite.dev/">Vite</a> to build the frontend assets of this Django library. During development,
-        ensure the Vite server is running. In a separate shell from your Django server,
-        navigate to the "frontend" folder, install dependencies <code>npm install</code>
-        and run the development server <code>npm run dev</code>. <br/>
-        We are using react for the frontend development, and for UI components, we are using
-        <a href="https://mui.com/">MUI</a> library.</p>
-        <p>
-          Also make sure that you have run the necessary migrations <code>python manage.py migrate</code>
-          and have a superuser created <code>python manage.py createsuperuser</code> to access the admin interface.
-        </p>
-        <p>
-          If you encounter any issues while setting up or running the development server,
-          feel free to start a discussion in the <a href="https://github.com/AvaCodeSolutions/django-email-learning/discussions">GitHub Discussions</a>.
-        </p>
+    <header>
+      <div class="wrap">
+        <div>
+          <h1>Welcome to Django Email Learning</h1>
+          <p>
+            An open-source Django library for building courses that reach learners by email, with lessons,
+            quizzes, progress tracking and certificates. A course can split into several tracks, so
+            learners follow different paths depending on their quiz results or answers.
+          </p>
+          <p>
+            You are looking at <code>django_service</code>, the sample project that runs the library on your machine
+            while you work on it. It is for development only.
+          </p>
+          <div class="actions">
+            <a class="button" href="{% url 'django_email_learning:platform:root' %}">Open the platform</a>
+            <a href="#contribute">Make your first contribution</a>
+            <a class="with-icon star" href="https://github.com/AvaCodeSolutions/django-email-learning">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" /></svg>
+              <span>Star on GitHub</span>
+            </a>
+          </div>
+        </div>
+        <img src="{% static 'src/assets/logo.png' %}" alt="" width="1023" height="898" />
+        <svg
+          class="course"
+          viewBox="0 0 1072 180"
+          role="img"
+          aria-label="A course in which a quiz sends learners to an advanced track, the main path or a remedial track, before the tracks rejoin"
+        >
+          <path class="line advanced" d="M270 90C320 90 320 36 370 36H680C730 36 730 90 780 90" />
+          <path class="line remedial" d="M270 90C320 90 320 144 370 144H680C730 144 730 90 780 90" />
+          <path class="line main-path" d="M28 90H1000" />
+          <path class="light glow advanced" pathLength="100" d="M28 90H270C320 90 320 36 370 36H680C730 36 730 90 780 90H1000" />
+          <path class="light advanced" pathLength="100" d="M28 90H270C320 90 320 36 370 36H680C730 36 730 90 780 90H1000" />
+          <path class="light glow main-path" pathLength="100" d="M28 90H1000" />
+          <path class="light main-path" pathLength="100" d="M28 90H1000" />
+          <path class="light glow remedial" pathLength="100" d="M28 90H270C320 90 320 144 370 144H680C730 144 730 90 780 90H1000" />
+          <path class="light remedial" pathLength="100" d="M28 90H270C320 90 320 144 370 144H680C730 144 730 90 780 90H1000" />
+          <circle class="main-path" cx="28" cy="90" r="7" />
+          <circle class="main-path branch" cx="270" cy="90" r="7" />
+          <circle class="main-path" cx="525" cy="90" r="7" />
+          <circle class="main-path" cx="780" cy="90" r="7" />
+          <circle class="main-path branch" cx="1000" cy="90" r="7" />
+          <circle class="advanced" cx="450" cy="36" r="7" />
+          <circle class="advanced" cx="600" cy="36" r="7" />
+          <circle class="remedial" cx="450" cy="144" r="7" />
+          <circle class="remedial" cx="600" cy="144" r="7" />
+          <text x="28" y="118">Lesson</text>
+          <text x="270" y="118">Quiz</text>
+          <text x="525" y="24">Advanced</text>
+          <text x="525" y="118">Main path</text>
+          <text x="525" y="170">Remedial</text>
+          <text x="780" y="118">Lesson</text>
+          <text x="1000" y="118">Course complete</text>
+        </svg>
+      </div>
+    </header>
 
-        <p>
-          To access the Course Management interface, navigate to
-          <a href="/email_learning/platform/">/email_learning/platform/</a>.
+    <main class="wrap">
+      <section aria-labelledby="first-steps">
+        <h2 id="first-steps">First steps</h2>
+        <p class="muted">Django is already running. Use a second terminal, in the root of the repository.</p>
+        <ol class="steps">
+          <li>
+            <h3>1. Start the frontend</h3>
+            <p>The platform and public pages are React apps served by Vite. They stay blank until it runs.</p>
+            <pre tabindex="0"><code>npm install --prefix frontend
+make frontend-dev</code></pre>
+          </li>
+          <li>
+            <h3>2. Create your account</h3>
+            <p>Set up the database, then add a superuser. It can sign in to both the platform and the Django admin.</p>
+            <pre tabindex="0"><code>make migrate
+poetry run python manage.py createsuperuser</code></pre>
+          </li>
+          <li>
+            <h3>3. Add a course</h3>
+            <p>
+              There is no sample course. A new database starts with one organization, “My Organization”, so
+              <a href="{% url 'django_email_learning:platform:courses_view' %}">open Courses</a>
+              and create your first one there.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="explore">
+        <h2 id="explore">Explore this service</h2>
+        <dl class="links">
+          <div>
+            <dt><a href="{% url 'django_email_learning:platform:root' %}">Platform</a></dt>
+            <dd>Manage organizations, courses, learners and newsletters. Sign in with your superuser.</dd>
+          </div>
+          <div>
+            {% if public_organization %}
+              <dt><a href="{{ public_organization.get_public_path }}">Public page</a></dt>
+              <dd>What visitors see for {{ public_organization.name }}. No sign-in needed.</dd>
+            {% else %}
+              <dt>Public page</dt>
+              <dd>Appears here once the database is migrated and has an active, public organization.</dd>
+            {% endif %}
+          </div>
+          <div>
+            <dt><a href="{% url 'admin:index' %}">Django admin</a></dt>
+            <dd>Look at the stored records directly, such as enrollments, deliveries and job runs.</dd>
+          </div>
+          <div>
+            <dt><a href="{% url 'email_template_preview' %}?template=lesson">Email preview</a></dt>
+            <dd>
+              See an email template in the browser. Change <code>?template=lesson</code> to another name, such as
+              <code>quiz</code> or <code>enrollment_verification</code>.
+            </dd>
+          </div>
+          <div>
+            <dt><a href="{% url 'django_email_learning:api_v1:openapi_schema' %}">OpenAPI schema</a></dt>
+            <dd>The organization API, described as JSON.</dd>
+          </div>
+        </dl>
+        <p class="muted">
+          Emails go out through SMTP, using the <code>EMAIL_*</code> environment variables. To print them in the
+          terminal instead, set <code>EMAIL_BACKEND</code> in <code>django_service/settings.py</code> to
+          <code>django.core.mail.backends.console.EmailBackend</code>. Course emails are sent when you run
+          <code>poetry run python manage.py deliver_contents</code>.
         </p>
-        <h2>External Links</h2>
-        <ul>
-          <li><a href="https://github.com/AvaCodeSolutions/django-email-learning">Github Repository</a></li>
-          <li><a href="https://github.com/orgs/AvaCodeSolutions/projects/5/views/4">Project Roadmap</a></li>
-        </ul>
-        <h2>Sponsor the Project</h2>
-        <p>
-          If you find this project useful and would like to support its development,
-          consider sponsoring us on <a href="https://github.com/sponsors/AvaCodeSolutions">GitHub Sponsors</a>.
-        </p>
-    </div>
+      </section>
+
+      <section id="contribute" aria-labelledby="contribute-title">
+        <div class="contribute-intro">
+          <div>
+            <h2 id="contribute-title">Contribute</h2>
+            <p>
+              Bug fixes, documentation, ideas and code are all welcome, and you don't need to know the whole project to
+              help. If you are new to open source, the good first issues are kept for you.
+            </p>
+            <div class="actions">
+              <a class="button" href="https://github.com/AvaCodeSolutions/django-email-learning/labels/good%20first%20issue">Find a good first issue</a>
+              <a href="https://github.com/AvaCodeSolutions/django-email-learning/issues">All issues</a>
+              <a href="https://github.com/AvaCodeSolutions/django-email-learning/discussions">Ask a question</a>
+            </div>
+          </div>
+          <div class="star-note">
+            <h3>Short on time? A star helps too</h3>
+            <p>
+              Stars help us get the project listed in more places, where other developers can find it. If you like
+              Django Email Learning, please star the repository.
+            </p>
+            <a class="with-icon star" href="https://github.com/AvaCodeSolutions/django-email-learning">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" /></svg>
+              <span>Star on GitHub</span>
+            </a>
+          </div>
+        </div>
+        <div class="contribute">
+          <div>
+            <h3>From issue to pull request</h3>
+            <ol>
+              <li>Comment on the issue, or open one, and wait for a maintainer's go-ahead before you write code.</li>
+              <li>Fork the repository and create a branch from <code>master</code>.</li>
+              <li>Make your change and run the checks.</li>
+              <li>Open a pull request that mentions the issue number. If you used AI tools, say so briefly.</li>
+            </ol>
+            <p>
+              The
+              <a href="https://github.com/AvaCodeSolutions/django-email-learning/blob/master/CONTRIBUTING.md">contributing guide</a>
+              has the details.
+            </p>
+          </div>
+          <div>
+            <h3>Checks to run before you submit</h3>
+            <pre tabindex="0"><code>make format      # format the Python code
+make lint        # Ruff, MyPy and Bandit
+make test        # Python tests with coverage
+make pre-commit  # all pre-commit hooks</code></pre>
+            <p>For frontend changes, also run:</p>
+            <pre tabindex="0"><code>npm run lint --prefix frontend
+npm test --prefix frontend</code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <nav class="wrap" aria-label="Project links">
+        <a href="https://github.com/AvaCodeSolutions/django-email-learning">GitHub repository</a>
+        <a href="https://django-email-learning.readthedocs.io/en/latest/">Documentation</a>
+        <a class="with-icon sponsor" href="https://github.com/sponsors/AvaCodeSolutions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 21.35-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z" /></svg>
+          <span>Sponsor the project</span>
+        </a>
+      </nav>
+    </footer>
   </body>
 </html>

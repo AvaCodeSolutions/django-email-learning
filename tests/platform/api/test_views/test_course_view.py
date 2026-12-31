@@ -9,7 +9,9 @@ from django_email_learning.models import (
     CourseContent,
     CourseContentType,
     CourseInstructor,
+    ImapConnection,
     Lesson,
+    Newsletter,
     Organization,
     OrganizationUser,
 )
@@ -1153,6 +1155,63 @@ def test_update_course_cross_organization_returns_error(editor_client, other_org
     assert response.status_code != 200
     other_org_course.refresh_from_db()
     assert other_org_course.title == "Other Org Course"
+
+
+def _create_related_object(field: str, organization_id: int) -> Newsletter | ImapConnection:
+    if field == "newsletter_id":
+        return Newsletter.objects.create(title="Some Newsletter", organization_id=organization_id)
+    return ImapConnection.objects.create(
+        server="imap.other.example",
+        port=993,
+        email="other@example.com",
+        password="other-password",
+        organization_id=organization_id,
+    )
+
+
+@pytest.mark.parametrize(
+    "field, model_name", [("newsletter_id", "Newsletter"), ("imap_connection_id", "ImapConnection")]
+)
+def test_update_course_rejects_related_object_of_another_organization(
+    editor_client, course, other_org_course, field, model_name
+):
+    related = _create_related_object(field, other_org_course.organization_id)
+    original_id = getattr(course, field)
+
+    response = editor_client.post(
+        _single_course_url(course.id), json.dumps({field: related.id}), content_type="application/json"
+    )
+
+    # Same answer as for an id that does not exist, so ids of other organizations can't be probed.
+    assert response.status_code == 409
+    assert response.json()["error"] == f"{model_name} with id {related.id} does not exist."
+    course.refresh_from_db()
+    assert getattr(course, field) == original_id
+
+
+@pytest.mark.parametrize(
+    "field, model_name", [("newsletter_id", "Newsletter"), ("imap_connection_id", "ImapConnection")]
+)
+def test_update_course_with_nonexistent_related_object_fails(editor_client, course, field, model_name):
+    response = editor_client.post(
+        _single_course_url(course.id), json.dumps({field: 99999}), content_type="application/json"
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"] == f"{model_name} with id 99999 does not exist."
+
+
+@pytest.mark.parametrize("field", ["newsletter_id", "imap_connection_id"])
+def test_update_course_accepts_related_object_of_same_organization(editor_client, course, field):
+    related = _create_related_object(field, course.organization_id)
+
+    response = editor_client.post(
+        _single_course_url(course.id), json.dumps({field: related.id}), content_type="application/json"
+    )
+
+    assert response.status_code == 200
+    course.refresh_from_db()
+    assert getattr(course, field) == related.id
 
 
 def test_delete_course_cross_organization_returns_404(editor_client, other_org_course):

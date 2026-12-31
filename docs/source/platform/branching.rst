@@ -151,7 +151,8 @@ Rules route a learner by a *result*: the first submission of a quiz, or the answ
 point. Without one, the rules are ignored and the learner continues on their current path:
 
 - **When a deadline passes without a result.** The content's usual deadline behaviour applies, and
-  the learner is not routed.
+  the learner is not routed. A non-blocking quiz can still be answered later, but a late answer does
+  not route the learner either.
 - **When the content is unpublished.** Unpublished content is never sent, so it never produces a
   result and its rules route no one. Learners move straight on to the next content.
 
@@ -320,7 +321,8 @@ Track Analytics
 The course's **Analytics** tab includes a **Tracks** table with a row for each track:
 
 **Routed onto it**
-  Learners who were sent content on the track.
+  Learners who were sent content on the track. For a track without content, used to skip part of the
+  course, learners who were routed over it.
 
 **Finished**
   Learners who were then sent content outside the track, or completed the course.
@@ -333,6 +335,24 @@ The course's **Analytics** tab includes a **Tracks** table with a row for each t
 
 Content on a track nested inside counts as the same track, since a learner who branches again is still
 on it. The table is not shown for a course without tracks.
+
+Completion Funnel
+~~~~~~~~~~~~~~~~~
+
+On the organization's **Analytics** page, the **Completion Funnel** of a course that branches is split
+up, so content a route skips does not look like learners leaving:
+
+**All learners, up to the first branch**
+  Everyone in the course, counted on the main path up to and including the first content with routing
+  rules. Learners who stop before they are routed show up here.
+
+**One funnel per route**
+  A route is the set of tracks a learner was routed onto, such as *Main path → Remedial*. That includes
+  a track without content, used to skip part of the course. It lists only the content on that route, in
+  the order learners receive it. Only routes that learners took are
+  shown: the five most common ones, with the number of learners on any others below them.
+
+A learner who branches again moves to the longer route, so the numbers of a route can go down.
 
 API Reference
 -------------
@@ -385,3 +405,5 @@ of messages, and moving or reordering content answers ``409``.
 **Track analytics**
   - ``GET /api/analytics/organizations/<organization_id>/track-breakdown/?course_id=<course_id>``
     returns the numbers behind the **Tracks** table.
+  - ``GET /api/analytics/organizations/<organization_id>/completion-funnel/`` returns the funnel of
+    each route under ``branching_courses``. It takes an optional ``course_id``, which can be repeated.

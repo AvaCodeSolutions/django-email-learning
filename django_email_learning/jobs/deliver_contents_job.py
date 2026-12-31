@@ -234,6 +234,10 @@ class DeliverContentsJob:
                 delivery_schedule.delivery.enrollment.graduate()
             return
 
+        if course_content.type in (CourseContentType.QUIZ, CourseContentType.ASSIGNMENT, CourseContentType.DECISION):
+            # Before sending, so that it cannot overwrite what a quick answer changes.
+            delivery_schedule.delivery.restart_deadline()
+
         if course_content.type == CourseContentType.LESSON:
             is_delivered = self.send_lesson_content(delivery_schedule)
             if is_delivered:

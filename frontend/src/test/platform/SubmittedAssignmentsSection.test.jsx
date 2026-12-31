@@ -427,6 +427,17 @@ describe('SubmittedAssignmentsSection — review submission', () => {
         expect(screen.getByRole('button', { name: 'Submit Review' })).toBeInTheDocument();
     });
 
+    it('leaves out the review form while the organization is locked', async () => {
+        const user = userEvent.setup();
+        window.localStorage.setItem('activeOrganizationId', '1');
+        renderWithProviders(<SubmittedAssignmentsSection />, { appContext: { ...appContext, organizationLocked: true } });
+        await user.click(await screen.findByText('Write a Report'));
+
+        expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument();
+        expect(await screen.findByText('No feedbacks yet.')).toBeInTheDocument();
+        expect(screen.queryByText('Review Assignment')).not.toBeInTheDocument();
+    });
+
     it('Submit Review button is disabled when no review result selected', async () => {
         const user = userEvent.setup();
         setup();

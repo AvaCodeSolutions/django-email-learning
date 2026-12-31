@@ -54,4 +54,12 @@ describe('NewsletterSubscribers', () => {
     expect(screen.getByText('Confirmed')).toBeInTheDocument();
     expect(screen.getByText('Pending confirmation')).toBeInTheDocument();
   });
+
+  it('can be exported but not changed while the organization is locked', async () => {
+    renderWithProviders(<NewsletterSubscribers />, { appContext: { ...baseAppContext, organizationLocked: true } });
+
+    expect(await screen.findByText('confirmed@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Export CSV' })).toBeInTheDocument();
+    expect(screen.queryByText('Actions')).not.toBeInTheDocument();
+  });
 });

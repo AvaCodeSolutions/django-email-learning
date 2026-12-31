@@ -19,7 +19,7 @@ import CallSplitIcon from '@mui/icons-material/CallSplit';
 import LockClockIcon from '@mui/icons-material/LockClock';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
-import { useState, useEffect, memo } from 'react';
+import { useState, useEffect, useRef, memo } from 'react';
 import { Box, Grid, Button, Dialog, DialogTitle, DialogContent, DialogActions, LinearProgress, Typography, Alert, Tabs, Tab, Badge, Link, IconButton, Tooltip, Switch, FormControlLabel, TextField, InputAdornment, GlobalStyles, ToggleButton, ToggleButtonGroup, Menu, MenuItem, ListItemIcon, ListItemText, Divider } from '@mui/material'
 import { useTheme } from '@mui/material/styles';
 import ContentTable from './components/ContentTable.jsx';
@@ -233,6 +233,15 @@ function Course() {
         }
     }, [canSeeSubmittedAssignments, organizationId, courseId]);
 
+    // The tab only exists once the submissions have been counted, so a link to it waits for that.
+    const submissionsRequested = useRef(new URLSearchParams(window.location.search).get('tab') === 'submitted_assignments');
+    useEffect(() => {
+        if (showSubmittedAssignmentsTab && submissionsRequested.current) {
+            submissionsRequested.current = false;
+            setActiveTab('submitted_assignments');
+        }
+    }, [showSubmittedAssignmentsTab]);
+
     useEffect(() => {
         if ((!showSubmittedAssignmentsTab && activeTab === 'submitted_assignments') || (!showAnalyticsTab && activeTab === 'analytics')) {
             setActiveTab('content');
@@ -258,15 +267,19 @@ function Course() {
     }
 
     const renderDisabledBanner = () => {
+        if (userRole === 'viewer') {
+            return localeMessages["course_disabled_banner_read_only"];
+        }
+        if (!courseHasPublishedContent) {
+            return localeMessages["course_disabled_banner_no_content"];
+        }
         const [before, after] = (localeMessages["course_disabled_banner"] || '').split('ENABLE_LINK');
         return (
             <>
                 {before}
-                {courseHasPublishedContent ? (
-                    <Link component="button" type="button" underline="hover" onClick={openEnableCourseDialog}>
-                        {localeMessages["course_disabled_banner_link"]}
-                    </Link>
-                ) : localeMessages["course_disabled_banner_link"]}
+                <Link component="button" type="button" underline="hover" onClick={openEnableCourseDialog}>
+                    {localeMessages["course_disabled_banner_link"]}
+                </Link>
                 {after}
             </>
         );

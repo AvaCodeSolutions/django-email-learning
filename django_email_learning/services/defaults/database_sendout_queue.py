@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
-from django_email_learning.models import NewsletterSubscriber, Sendout, SendoutDelivery
+from django_email_learning.models import Newsletter, NewsletterSubscriber, Organization, Sendout, SendoutDelivery
 from django_email_learning.ports.task_queue_protocol import TaskQueueProtocol
 from django_email_learning.services.metrics_service import metric_service
 
@@ -47,13 +47,15 @@ class DatabaseSendoutQueue(TaskQueueProtocol[SendoutDelivery]):
         claim query, so the caller can claim again straight away rather than
         let them hold up sendouts further down the queue until the next run.
         """
-        # Step 1: claim a batch of due sendouts
+        # Step 1: claim a batch of due sendouts. Those of an inactive organization stay
+        # SCHEDULED and are sent once the organization is active again.
         with transaction.atomic():
             due_ids = list(
                 Sendout.objects.select_for_update(skip_locked=True)
                 .filter(
                     status=Sendout.Status.SCHEDULED,
                     scheduled_at__lte=timezone.now(),
+                    newsletter__in=Newsletter.objects.filter(organization__status=Organization.Status.ACTIVE),
                 )
                 .values_list("id", flat=True)[:BATCH_SIZE]
             )

@@ -10,11 +10,14 @@ import Button from "@mui/material/Button";
 import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
 import { useAppContext } from "../../src/render.jsx";
 import { sanitizeEndpointUrl, sanitizeUrl } from "../../src/sanitizeUrl.js";
+import { useFocusWhen } from "../../src/useFocusWhen.js";
 
 const CertificateForm = () => {
     const [fullName, setFullName] = useState("");
-    const [error, setError] = useState("");
+    const [error, setError] = useState(null);
     const [nameSubmitted, setNameSubmitted] = useState(false);
+    const errorRef = useFocusWhen(error);
+    const resultRef = useFocusWhen(nameSubmitted);
     const { localeMessages, apiEndpoint: rawApiEndpoint, token, csrfToken } = useAppContext();
     const apiEndpoint = sanitizeEndpointUrl(rawApiEndpoint);
     const [ certificateUrl, setCertificateUrl ] = useState("");
@@ -22,10 +25,10 @@ const CertificateForm = () => {
     const handleSubmit = (event) => {
         event.preventDefault();
         if (!fullName.trim()) {
-            setError(localeMessages['full_name_required']);
+            setError({ message: localeMessages['full_name_required'] });
             return;
         }
-        setError("");
+        setError(null);
         fetch(`${apiEndpoint}?token=${token}`, {
             method: "POST",
             headers: {
@@ -47,11 +50,11 @@ const CertificateForm = () => {
             setNameSubmitted(true);
         })
         .catch((error) => {
-            setError(error.message);
+            setError({ message: error.message });
         });
     };
 
-    return (<Box sx={{ minHeight: "100vh", display: "flex", alignItems: "flex-start", justifyContent: "center", pt: "22vh", px: 2, bgcolor: "background.main" }}>
+    return (<Box component="main" sx={{ minHeight: "100vh", display: "flex", alignItems: "flex-start", justifyContent: "center", pt: "22vh", px: 2, bgcolor: "background.main" }}>
         <Container
             maxWidth="sm"
             sx={{
@@ -80,15 +83,16 @@ const CertificateForm = () => {
                 label={localeMessages['full_name']}
                 name="full_name"
                 required
+                autoComplete="name"
                 margin="normal"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
             />
-            {error && <Alert severity="error">{error}</Alert>}
+            {error && <Alert severity="error" ref={errorRef} tabIndex={-1}>{error.message}</Alert>}
             <Button type="submit" variant="contained" color="secondary" sx={{ mt: 3, mx: "auto", display: "block", px: 4, fontSize: '1.1rem' }}>
                 {localeMessages['submit']}
             </Button>
-        </Box> : <Alert severity="success" sx={{ mt: 2 }}>{localeMessages['form_submission_success']}</Alert>}
+        </Box> : <Alert severity="success" ref={resultRef} tabIndex={-1} sx={{ mt: 2, outline: 'none' }}>{localeMessages['form_submission_success']}</Alert>}
         {certificateUrl && (
             <Box sx={{ mt: 2, mx: "auto", display: "flex", justifyContent: "center" }}>
                 <Button

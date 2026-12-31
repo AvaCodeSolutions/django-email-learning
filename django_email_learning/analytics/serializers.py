@@ -42,8 +42,25 @@ class CompletionFunnelItem(BaseModel):
     learners_reached: int
 
 
+class RouteFunnel(BaseModel):
+    track_ids: list[int]
+    track_names: list[str]
+    learners: int
+    data: list[CompletionFunnelItem]
+
+
+class CourseRouteFunnel(BaseModel):
+    course_id: int
+    course_title: str
+    before_branch: list[CompletionFunnelItem]
+    routes: list[RouteFunnel]
+    other_routes: int
+    other_routes_learners: int
+
+
 class CompletionFunnelResponse(BaseModel):
     data: list[CompletionFunnelItem]
+    branching_courses: list[CourseRouteFunnel]
 
 
 class AverageProgressItem(BaseModel):

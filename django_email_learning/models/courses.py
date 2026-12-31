@@ -230,7 +230,7 @@ class Course(models.Model):
 
     @property
     def public_url(self) -> str | None:
-        if not (self.enabled and self.is_public and self.organization.is_public):
+        if not (self.enabled and self.is_public and self.organization.has_public_page):
             return None
         return f"{settings.DJANGO_EMAIL_LEARNING['SITE_BASE_URL']}{self.get_public_path()}"
 

@@ -1,5 +1,3 @@
-import csv
-import io
 import json
 from datetime import datetime
 
@@ -12,6 +10,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from pydantic import ValidationError
 
+from django_email_learning.analytics.downloads import csv_response
 from django_email_learning.decorators import accessible_for
 from django_email_learning.models import (
     Newsletter,
@@ -268,16 +267,15 @@ class SubscribersCsvExportView(NewsletterAccessMixin, View):
         except Newsletter.DoesNotExist:
             return JsonResponse({"error": "Newsletter not found."}, status=404)
 
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow(["id", "email", "subscribed_at", "confirmed"])
-        for sub in newsletter.subscribers.all().order_by("subscribed_at"):
-            writer.writerow([sub.id, sub.email, sub.subscribed_at.isoformat(), sub.is_confirmed])
-
-        response = HttpResponse(output.getvalue(), content_type="text/csv")
         safe_title = newsletter.title.replace('"', "")
-        response["Content-Disposition"] = f'attachment; filename="{safe_title}_subscribers.csv"'
-        return response
+        return csv_response(
+            filename=f"{safe_title}_subscribers.csv",
+            headers=["id", "email", "subscribed_at", "confirmed"],
+            rows=[
+                [sub.id, sub.email, sub.subscribed_at.isoformat(), sub.is_confirmed]
+                for sub in newsletter.subscribers.all().order_by("subscribed_at")
+            ],
+        )
 
 
 @method_decorator(accessible_for(roles={"admin", "editor", "instructor", "viewer"}), name="get")

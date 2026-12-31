@@ -48,7 +48,7 @@ All newsletter settings are nested under ``DJANGO_EMAIL_LEARNING`` in your Djang
         "NEWSLETTERS": {
             "FROM_EMAIL": "newsletter@example.com",
             "MAX_RETRIES": 3,       # per-subscriber retry limit (default 3)
-            "MAX_SUBSCRIBERS": 500, # subscriber cap per newsletter (default: no limit)
+            "MAX_SUBSCRIBER_PER_NEWSLETTER": 500,  # subscriber cap per newsletter (default 500)
             "SENDOUT_ALLOWED_RESOLVER": "myapp.newsletters.is_sendout_allowed",
             "SENDOUT_BLOCKED_MESSAGE": "Monthly sendout limit reached for this organisation.",
         },
@@ -60,7 +60,7 @@ All newsletter settings are nested under ``DJANGO_EMAIL_LEARNING`` in your Djang
         "SITE_BASE_URL": "https://example.com",
     }
 
-``MAX_SUBSCRIBERS`` sets a global cap applied to all newsletters. If you need a different limit per newsletter or per organisation, you can subclass the subscription view and override ``get_max_subscribers()``:
+``MAX_SUBSCRIBER_PER_NEWSLETTER`` sets a global cap applied to all newsletters. A learner who opts in to a full newsletter while enrolling in a course is enrolled without being subscribed. If you need a different limit per newsletter or per organisation, you can subclass the subscription view and override ``get_max_subscribers()``:
 
 .. code-block:: python
 
@@ -107,5 +107,7 @@ The delivery job tracks each subscriber independently. If a subset of deliveries
 If *every* delivery permanently fails — which typically indicates an email configuration problem rather than individual bad addresses — the sendout is kept in **Scheduled** state, all failed deliveries are reset to pending, and a ``sendout_all_deliveries_failed`` metric and ``ERROR`` log entry are emitted so the issue is visible to operators.
 
 If ``SENDOUT_ALLOWED_RESOLVER`` denies a sendout, it's moved to **Blocked** (``blocked_reason="denied_by_resolver"``) and a ``sendout_blocked_by_resolver`` metric and ``WARNING`` log entry are emitted.
+
+If a sendout falls due while the organization is :doc:`inactive <organizations>`, it stays **Scheduled** and is sent once the organization is active again.
 
 If a sendout falls due while the newsletter has no confirmed subscribers, there is nobody to send it to, so it's moved to **Skipped** (``skipped_reason="no_confirmed_subscribers"``) and a ``sendout_skipped`` metric is emitted with the reason. Subscribers who confirm later don't receive it. A skipped sendout can't be edited or deleted, and the platform UI shows the reason as a tooltip next to its status. A sendout that already has deliveries is never skipped, even if its subscribers have since unsubscribed, so a sendout partway through sending still finishes.

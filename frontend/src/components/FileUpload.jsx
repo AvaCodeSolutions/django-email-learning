@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { styled } from '@mui/material/styles';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
@@ -27,6 +27,8 @@ const FileUpload = ({
     direction = 'ltr',
     uploadLabel = 'Upload File',
     removeLabel = 'Remove File',
+    uploadingLabel = 'Uploading...',
+    uploadErrorMessage = 'File upload failed.',
     helperText = '',
     onUploadSuccess,
     onUploadError,
@@ -34,6 +36,8 @@ const FileUpload = ({
     const [isUploading, setIsUploading] = useState(false);
     const [uploadedFileName, setUploadedFileName] = useState('');
     const [uploadError, setUploadError] = useState('');
+    const inputRef = useRef(null);
+    const helperTextId = useId();
 
     const uploadFile = (selectedFile) => {
         if (!selectedFile || !uploadApiEndpoint) {
@@ -57,7 +61,7 @@ const FileUpload = ({
             .then(async (response) => {
                 const data = await response.json();
                 if (!response.ok) {
-                    throw new Error(data.error || 'File upload failed.');
+                    throw new Error(data.error || uploadErrorMessage);
                 }
                 return data;
             })
@@ -68,7 +72,7 @@ const FileUpload = ({
                 }
             })
             .catch((error) => {
-                setUploadError(error.message || 'File upload failed.');
+                setUploadError(error.message || uploadErrorMessage);
                 if (onUploadError) {
                     onUploadError(error);
                 }
@@ -84,6 +88,7 @@ const FileUpload = ({
         if (onUploadSuccess) {
             onUploadSuccess({ file_path: null, file_name: null });
         }
+        inputRef.current?.focus(); // The Remove button that had focus is gone.
     };
 
     const handleFileChange = (event) => {
@@ -104,26 +109,35 @@ const FileUpload = ({
                 tabIndex={-1}
                 startIcon={<CloudUploadIcon sx={{ marginLeft: direction === 'rtl' ? 1 : 0 }} />}
                 disabled={isUploading}
-                sx={{ textAlign: direction === 'rtl' ? 'right' : 'left' }}
+                sx={{
+                    textAlign: direction === 'rtl' ? 'right' : 'left',
+                    color: 'primary.main',
+                    '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+                }}
                 dir={direction}
             >
-                {isUploading ? 'Uploading...' : uploadLabel}
-                <VisuallyHiddenInput type="file" onChange={handleFileChange} />
+                {isUploading ? uploadingLabel : uploadLabel}
+                <VisuallyHiddenInput
+                    ref={inputRef}
+                    type="file"
+                    onChange={handleFileChange}
+                    aria-describedby={helperText ? helperTextId : undefined}
+                />
             </Button>
 
             {helperText && (
-                <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
+                <Typography id={helperTextId} variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
                     {helperText}
                 </Typography>
             )}
 
+            <Typography role="status" sx={{ mt: uploadedFileName ? 1.5 : 0, color: 'text.secondary' }}>
+                {uploadedFileName}
+            </Typography>
             {uploadedFileName && (
-                <Box sx={{ mt: 1.5 }}>
-                    <Typography sx={{ color: 'text.secondary' }}>{uploadedFileName}</Typography>
-                    <Button variant="text" onClick={clearUploadedFile} sx={{ px: 0, mt: 0.5 }}>
-                        {removeLabel}
-                    </Button>
-                </Box>
+                <Button variant="text" onClick={clearUploadedFile} sx={{ px: 0, mt: 0.5, color: 'primary.main' }}>
+                    {removeLabel}
+                </Button>
             )}
 
             {uploadError && (

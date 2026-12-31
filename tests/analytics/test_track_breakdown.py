@@ -6,8 +6,12 @@ from django.urls import reverse
 from django_email_learning.models import (
     ContentDelivery,
     ContentTrack,
+    ContentTransition,
     CourseContent,
     DeactivationReason,
+    DecisionOption,
+    DecisionPoint,
+    DecisionResponse,
     DeliverySchedule,
     DeliveryStatus,
     Enrollment,
@@ -141,3 +145,25 @@ def test_scheduled_content_does_not_count_as_routed_or_finished(editor_client, b
     DeliverySchedule.objects.create(delivery=routed_delivery, status=DeliveryStatus.DELIVERED)
 
     assert outcome(rows_for(editor_client, b.course)["Remedial"]) == (1, 0, 1, 0)
+
+
+def test_a_track_without_content_counts_the_learners_routed_over_it(editor_client, course):
+    decision = DecisionPoint.objects.create(title="Ask", prompt="Do you want the optional lesson?")
+    yes = DecisionOption.objects.create(decision=decision, text="Yes", order=1)
+    no = DecisionOption.objects.create(decision=decision, text="No", order=2)
+    ask = CourseContent.objects.create(
+        course=course, priority=1, type="decision", decision=decision, waiting_period=3600, is_published=True
+    )
+    optional = make_content(course, 2, title="Optional")
+    following = make_content(course, 3, title="Next")
+    skip = ContentTrack.objects.create(course=course, name="Skip", merge_into=following)
+    ContentTransition.objects.create(source=ask, order=1, condition="option_selected", option=no, target=skip)
+    for email, option, route in (
+        ("skipped@example.com", no, [ask, following]),
+        ("took-it@example.com", yes, [ask, optional, following]),
+        ("next-not-sent@example.com", no, [ask]),
+    ):
+        delivery = enroll(course, email, route).content_deliveries.get(course_content=ask)
+        DecisionResponse.objects.create(delivery=delivery, option=option)
+
+    assert outcome(rows_for(editor_client, course)["Skip"]) == (1, 1, 0, 0)

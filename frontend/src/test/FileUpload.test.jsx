@@ -95,6 +95,24 @@ describe('FileUpload', () => {
     await waitFor(() => expect(screen.getByText('File too large')).toBeInTheDocument());
   });
 
+  it('uses the given texts while uploading and when the upload fails without a message', async () => {
+    let finishUpload;
+    global.fetch.mockReturnValue(new Promise((resolve) => { finishUpload = resolve; }));
+    const { container } = renderWithProviders(
+      <FileUpload {...defaultProps} uploadingLabel="Wird hochgeladen" uploadErrorMessage="Fehlgeschlagen" />
+    );
+    fireEvent.change(container.querySelector('input[type="file"]'), {
+      target: { files: [new File(['x'], 'doc.pdf', { type: 'application/pdf' })] },
+    });
+
+    expect(screen.getByText('Wird hochgeladen')).toBeInTheDocument();
+
+    finishUpload({ ok: false, json: () => Promise.resolve({}) });
+
+    await waitFor(() => expect(screen.getByText('Fehlgeschlagen')).toBeInTheDocument());
+    expect(screen.queryByText('Wird hochgeladen')).not.toBeInTheDocument();
+  });
+
   it('clears the uploaded file when remove is clicked', async () => {
     global.fetch.mockResolvedValue({
       ok: true,

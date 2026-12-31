@@ -1,9 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils';
+import userEvent from '@testing-library/user-event';
+import { navigateTo } from '../../utils.js';
 import Courses from '../../../platform/courses/Courses';
 
 vi.mock('../../render.jsx');
+
+vi.mock('../../utils.js', async () => ({
+  ...(await vi.importActual('../../utils.js')),
+  navigateTo: vi.fn(),
+}));
+
+vi.mock('../../../platform/courses/components/CourseForm.jsx', () => ({
+  default: ({ successCallback }) => (
+    <button type="button" onClick={() => successCallback({ id: 42, title: 'New course' })}>Save course form</button>
+  ),
+}));
 
 vi.mock('@mui/material', async () => ({
   ...(await vi.importActual('@mui/material')),
@@ -148,5 +161,33 @@ describe('Courses', () => {
       expect(screen.getByRole('button', { name: /Add Course/ })).toBeDisabled()
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  describe('opened with ?create=1', () => {
+    beforeEach(() => {
+      navigateTo.mockClear();
+      window.history.replaceState(null, '', '/platform/courses/?create=1');
+    });
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    const renderCourses = (appContext) => renderWithProviders(<Courses />, {
+      appContext: { localeMessages, platformBaseUrl: '/platform', userRole: 'editor', availableFeatures: ['create_course'], ...appContext },
+    });
+
+    it('opens the form once and continues to the new course', async () => {
+      renderCourses();
+      await userEvent.click(await screen.findByRole('button', { name: 'Save course form' }));
+      expect(navigateTo).toHaveBeenCalledWith('/platform/courses/42/');
+      expect(window.location.search).toBe('');
+    });
+
+    it.each([
+      ['a viewer', { userRole: 'viewer' }],
+      ['an organization that cannot create courses', { availableFeatures: [] }],
+    ])('does not open the form for %s', async (_, appContext) => {
+      renderCourses(appContext);
+      await screen.findByText('No courses found.');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });
