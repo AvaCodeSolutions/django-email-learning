@@ -268,7 +268,7 @@ const CourseMap = ({ contents = [], tracks = [], transitions = [], onContentClic
                 edges={edges}
                 nodeTypes={NODE_TYPES}
                 edgeTypes={EDGE_TYPES}
-                colorMode={theme.palette.mode}
+                forceColorMode={theme.palette.mode}
                 fitView
                 fitViewOptions={{ padding: fitViewPadding(FIT_PADDING), maxZoom: 1 }}
                 minZoom={0.2}

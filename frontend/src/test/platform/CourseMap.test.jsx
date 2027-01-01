@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils';
+import { darkTheme, lightTheme } from '../../theme/themes';
 import CourseMap from '../../../platform/course/components/CourseMap.jsx';
 
 vi.mock('../../render.jsx');
@@ -141,5 +142,11 @@ describe('CourseMap', () => {
         const ctrlWheel = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true });
         pane.dispatchEvent(ctrlWheel);
         expect(ctrlWheel.defaultPrevented).toBe(true);
+    });
+
+    it.each([['dark', darkTheme], ['light', lightTheme]])('is drawn in the %s theme of the platform', (mode, theme) => {
+        renderWithProviders(<CourseMap contents={contents} />, { appContext: { localeMessages }, theme });
+
+        expect(document.querySelector('.react-flow')).toHaveClass(mode);
     });
 });
