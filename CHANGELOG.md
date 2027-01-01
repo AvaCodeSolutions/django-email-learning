@@ -6,11 +6,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
-## [Unreleased]
+## [7.36.1] - 2027-01-01
 
 ### Fixed
 
 - **Required quizzes were described as practice**: After a learner answered a quiz that blocks progress, the result page said that the quiz was for practice and did not affect their course progress. Only non-blocking quizzes say this now.
+
+### Changed
+
+- **Dependencies**: Updated `dompurify` from 3.5.0 to 3.5.2, and the development dependency `vite` from 8.3.7 to 8.4.6.
 
 ## [7.36.0] - 2026-12-31
 
