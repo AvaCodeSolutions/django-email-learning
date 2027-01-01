@@ -31,6 +31,7 @@ class PublicQuizSerializer(BaseModel):
 
     id: int
     title: str
+    is_blocking: bool
     questions: Any
 
     @field_serializer("questions")

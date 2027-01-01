@@ -6,6 +6,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [Unreleased]
+
+### Fixed
+
+- **Required quizzes were described as practice**: After a learner answered a quiz that blocks progress, the result page said that the quiz was for practice and did not affect their course progress. Only non-blocking quizzes say this now.
+
 ## [7.36.0] - 2026-12-31
 
 ### Added
