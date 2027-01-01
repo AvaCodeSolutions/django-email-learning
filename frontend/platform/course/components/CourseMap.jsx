@@ -14,12 +14,13 @@ import { useAppContext } from '../../../src/render.jsx';
 import { rejoinPath, styleEdge } from './flowEdgeStyle.js';
 import { buildFlowGraph } from './flowGraph.js';
 import { trackColorMap } from './branching.js';
-import { NODE_HEIGHT, NODE_WIDTH, layoutBounds, layoutFlow, mapHeight } from './flowLayout.js';
+import { NODE_HEIGHT, NODE_WIDTH, fitViewPadding, layoutBounds, layoutFlow, mapHeight } from './flowLayout.js';
 
 const TYPE_ICONS = { lesson: DescriptionOutlinedIcon, quiz: BallotOutlinedIcon, assignment: AssignmentOutlinedIcon, decision: CallSplitOutlinedIcon, gate: LockClockOutlinedIcon };
 
 const HIDDEN_HANDLE = { opacity: 0, pointerEvents: 'none' };
 
+// The room left around the map, as a share of its content's size.
 const FIT_PADDING = 0.15;
 // The map grows with the course, from its base height up to twice that, so the boxes can stay
 // at 100% instead of being zoomed out to fit a fixed frame. Past the maximum it zooms out as before.
@@ -269,7 +270,7 @@ const CourseMap = ({ contents = [], tracks = [], transitions = [], onContentClic
                 edgeTypes={EDGE_TYPES}
                 colorMode={theme.palette.mode}
                 fitView
-                fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1 }}
+                fitViewOptions={{ padding: fitViewPadding(FIT_PADDING), maxZoom: 1 }}
                 minZoom={0.2}
                 // A plain wheel scrolls the page instead of zooming the map. Zooming needs
                 // React Flow's zoom key held (Ctrl, or Cmd on macOS); Ctrl+wheel and trackpad

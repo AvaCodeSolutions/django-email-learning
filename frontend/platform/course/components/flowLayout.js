@@ -247,10 +247,18 @@ export function layoutBounds(nodes) {
 /**
  * How tall the map should be to show `bounds` at 100% zoom, kept within `min` and `max`.
  *
- * React Flow's fit leaves `padding` around the content as a share of its size, so the map needs
- * that much more height than the content itself.
+ * The fit leaves `padding` around the content, as a share of its size, so the map needs that much
+ * more height than the content itself.
  */
 export function mapHeight(bounds, { min, max, padding = 0 }) {
     const needed = Math.ceil(bounds.height * (1 + padding));
     return Math.min(max, Math.max(min, needed));
+}
+
+/**
+ * The same `padding` as React Flow's fit takes it: for each side, as a percentage of the frame.
+ * It reads a plain number as pixels.
+ */
+export function fitViewPadding(padding) {
+    return `${(50 * padding) / (1 + padding)}%`;
 }

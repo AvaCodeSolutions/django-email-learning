@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { getViewportForBounds } from '@xyflow/react';
 import { buildFlowGraph } from '../../../platform/course/components/flowGraph.js';
-import { NODE_HEIGHT, NODE_WIDTH, layoutBounds, layoutFlow, mapHeight } from '../../../platform/course/components/flowLayout.js';
+import { NODE_HEIGHT, NODE_WIDTH, fitViewPadding, layoutBounds, layoutFlow, mapHeight } from '../../../platform/course/components/flowLayout.js';
 
 const lesson = (id, title, trackId = null) => ({ id, title, type: 'lesson', track_id: trackId, is_published: true });
 const quiz = (id, title, trackId = null) => ({ ...lesson(id, title, trackId), type: 'quiz' });
@@ -209,5 +210,25 @@ describe('mapHeight', () => {
 
     it('stops at the maximum for a very long course', () => {
         expect(mapHeight({ width: 500, height: 4000 }, range)).toBe(1280);
+    });
+});
+
+describe('fitViewPadding', () => {
+    const fit = (bounds, frame) => getViewportForBounds({ x: 0, y: 0, ...bounds }, frame.width, frame.height, 0.2, 1, fitViewPadding(0.15));
+
+    it('keeps a margin around a map that is zoomed out to fit', () => {
+        const tall = fit({ width: 260, height: 3000 }, { width: 1000, height: 1280 });
+        expect(tall.zoom).toBeCloseTo(1280 / (3000 * 1.15), 2);
+        expect(tall.y).toBeCloseTo(83, 0);
+
+        const wide = fit({ width: 2400, height: 900 }, { width: 1000, height: 1035 });
+        expect(wide.zoom).toBeCloseTo(1000 / (2400 * 1.15), 2);
+        expect(wide.x).toBeCloseTo(65, 0);
+    });
+
+    it('shows a map at 100% in the height made for it', () => {
+        const bounds = { width: 260, height: 1000 };
+        const height = mapHeight(bounds, { min: 640, max: 1280, padding: 0.15 });
+        expect(fit(bounds, { width: 1000, height }).zoom).toBe(1);
     });
 });
