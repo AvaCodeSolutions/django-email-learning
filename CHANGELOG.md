@@ -6,6 +6,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 Changes prior to v1.0.0 are available in the [git history](https://github.com/AvaCodeSolutions/django-email-learning/commits/master).
 
+## [7.36.2] - 2027-01-01
+
+### Changed
+
+- **Dependencies**: Updated `@xyflow/react`, which draws the course map, from 12.12.1 to 13.1.0. The map looks and works as before.
+
 ## [7.36.1] - 2027-01-01
 
 ### Fixed
