@@ -160,6 +160,18 @@ describe('Quiz', () => {
         expect(screen.getByText('This quiz is for practice.')).toBeInTheDocument();
     });
 
+    it.each([true, false])('does not call a required quiz practice when passed is %s', async (passed) => {
+        global.fetch.mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve({ passed, score: 50, message: 'Quiz result.', is_invalidated: true }),
+        });
+        renderWithProviders(<Quiz />, { appContext: defaultAppContext });
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        fireEvent.click(screen.getAllByRole('button', { name: 'Submit' }).at(-1));
+        await waitFor(() => expect(screen.getByText(/Quiz result\./)).toBeInTheDocument());
+        expect(screen.queryByText('This quiz is for practice.')).not.toBeInTheDocument();
+    });
+
     it('shows close window message after invalidated submission', async () => {
         renderWithProviders(<Quiz />, { appContext: defaultAppContext });
         fireEvent.click(screen.getByRole('button', { name: 'Submit' }));

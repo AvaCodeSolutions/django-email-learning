@@ -1,3 +1,4 @@
+import pytest
 from django.urls import reverse
 
 from django_email_learning.services import jwt_service
@@ -19,6 +20,23 @@ def test_quiz_public_view_valid_token(content_delivery, anonymous_client):
 
     quiz = response.context["appContext"]["quiz"]
     assert quiz["id"] == content_delivery.course_content.quiz.id
+
+
+@pytest.mark.parametrize("is_blocking", [True, False])
+def test_the_page_is_told_whether_the_quiz_is_required(content_delivery, anonymous_client, is_blocking):
+    quiz = content_delivery.course_content.quiz
+    quiz.is_blocking = is_blocking
+    quiz.save()
+    token = jwt_service.generate_jwt(
+        {
+            "delivery_id": content_delivery.id,
+            "delivery_hash": content_delivery.hash_value,
+        }
+    )
+
+    response = anonymous_client.get(f"{URL}?token={token}")
+
+    assert response.context["appContext"]["quiz"]["is_blocking"] is is_blocking
 
 
 def test_quiz_public_view_invalid_token(anonymous_client):
