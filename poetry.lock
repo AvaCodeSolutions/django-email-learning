@@ -2244,14 +2244,14 @@ telegram = ["requests"]
 
 [[package]]
 name = "types-bleach"
-version = "6.4.0.20260728"
+version = "6.4.0.20261229"
 description = "Typing stubs for bleach"
 optional = false
 python-versions = ">=3.10"
 groups = ["dev"]
 files = [
-    {file = "types_bleach-6.4.0.20260728-py3-none-any.whl", hash = "sha256:ea9feed53196b24a6d9f0cb471c1cfbb0788b3194e8335dc8da1b951b4965d7f"},
-    {file = "types_bleach-6.4.0.20260728.tar.gz", hash = "sha256:526a4fec997514bf3fe989ef59b86ec694bbb2ed70db22c59b622eb5a9b80fae"},
+    {file = "types_bleach-6.4.0.20261229-py3-none-any.whl", hash = "sha256:ce4358c8e82b075308b109be0097c14e3be1c5dfa74214f7a4d43bdddb1203b9"},
+    {file = "types_bleach-6.4.0.20261229.tar.gz", hash = "sha256:66683f5253320264a4cbae1f3c20eaa84871a8a8b309004562e7e001ed937d7a"},
 ]
 
 [package.dependencies]
